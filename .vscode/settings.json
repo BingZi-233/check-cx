@@ -1,0 +1,7 @@
+{
+  "explorer.excludeGitIgnore": true,
+  "files.exclude": {
+    "**/.next": true,
+    "**/node_modules": true
+  }
+}

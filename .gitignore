@@ -1,8 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-node_modules/
-/.pnp
+**/node_modules/
+.pnp
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -11,14 +11,17 @@ node_modules/
 !.yarn/versions
 
 # testing
-/coverage
+**/coverage
 
-# next.js
-.next/
-out/
+# next.js（含 apps/web/.next、缓存和 standalone 产物）
+**/.next/
+**/out/
+**/.turbo/
+**/.vercel/
 
 # production
-/build
+**/build
+**/dist
 
 # misc
 .DS_Store
