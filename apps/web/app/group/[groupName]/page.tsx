@@ -1,0 +1,54 @@
+import { GroupBoard, type BoardRow } from "@check-cx/board";
+import { listActiveNotifications, listGroupTimeline, listGroups, listOfficialStatuses } from "@check-cx/db";
+import { notFound } from "next/navigation";
+
+export const dynamic = "force-dynamic";
+
+function periodOf(value: string | undefined): "7d" | "15d" | "30d" {
+  return value === "15d" || value === "30d" ? value : "7d";
+}
+
+export default async function GroupPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ groupName: string }>;
+  searchParams: Promise<{ trendPeriod?: string }>;
+}) {
+  const [{ groupName }, query] = await Promise.all([params, searchParams]);
+  const decoded = decodeURIComponent(groupName);
+  const group = decoded === "__ungrouped__" ? null : decoded;
+  const [rows, groups, notices, official] = await Promise.all([
+    listGroupTimeline(group),
+    listGroups(),
+    listActiveNotifications(),
+    listOfficialStatuses(),
+  ]);
+  const info = groups.find((item) => item.groupName === decoded);
+  if (rows.length === 0 && !info) notFound();
+  const boardRows: BoardRow[] = rows.map((row) => ({
+    configId: row.configId,
+    name: row.name,
+    type: row.type,
+    model: row.model,
+    groupName: row.groupName,
+    endpoint: row.endpoint,
+    isMaintenance: row.isMaintenance,
+    latest: row.latest,
+    statistics: row.statistics,
+    availability: row.availability,
+    intelligence: row.intelligence,
+    timeline: row.timeline,
+  }));
+  return (
+    <GroupBoard
+      title={group ?? "未分组"}
+      rows={boardRows}
+      tags={info?.tags ?? ""}
+      websiteUrl={info?.websiteUrl}
+      notices={notices.map((notice) => ({ id: notice.id, message: notice.message, level: notice.level }))}
+      official={official}
+      period={periodOf(query.trendPeriod)}
+    />
+  );
+}

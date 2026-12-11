@@ -63,156 +63,51 @@ Check CX 持续探测 OpenAI / Gemini / Anthropic 等 AI 模型 API 的可用性
 
 ### 🏗️ 生产级设计
 
-- 多节点部署自动选主（数据库租约），起几个副本都不怕重复轮询。
+- 面板和检查器分成两个进程。检查只在 worker 里跑，页面只读已经算好的快照。
 - 网络抖动自动重试，偶发 aborted 不误报。
-- API key 只存数据库、只在服务端读取，绝不出现在前端或配置文件里。
-- 历史数据自动按保留天数清理。
+- API key 只存数据库、只在服务端读取，绝不出现在前端或公开接口里。
+- 历史按月分区，过期直接卸分区。
 
 ## 快速开始
 
-### 一键栈（Docker，推荐）
+### Docker
 
-`docker-compose.yml` 打包了完整的 [Supabase self-hosting 栈](https://github.com/supabase/supabase/tree/master/docker)（Postgres、PostgREST、GoTrue、Storage、Realtime、Studio、API 网关），外加 Check CX 面板与管理后台。首次启动自动建表——不需要云 Supabase 项目，不需要手动执行 SQL。
+`docker-compose.yml` 只包含 PostgreSQL、面板和检查进程。首次启动自动建表。
 
 ```bash
-git clone https://github.com/BingZi-233/check-cx.git
-cd check-cx
 cp .env.example .env
-docker compose up -d
+docker compose up -d --build
 ```
 
-访问：
+- 面板 `http://localhost:3000`
+- 管理后台 `http://localhost:3000/admin`
 
-- **面板** `http://localhost:3000` —— 零配置可用
-- **管理后台** `http://localhost:3001` —— 登录需配置 GitHub OAuth（见下）
-- **Supabase API** `http://localhost:8000`
-
-所有可调项都在 `.env`（带注释，基于上游 Supabase `.env.example` 加 Check CX 变量）。
-
-#### 端口暴露与非默认端口
-
-默认栈只会将面板和 Supabase API/Auth 发布到网络；管理后台只绑定回环地址，Postgres 与事务连接池则完全留在 Docker 网络中。
-
-| 服务 | 默认绑定 | 变量 |
-|---|---|---|
-| 面板 | `0.0.0.0:3000` | `CHECK_CX_BIND_ADDRESS`、`CHECK_CX_PORT` |
-| 管理后台 | `127.0.0.1:3001` | `ADMIN_BIND_ADDRESS`、`ADMIN_PORT` |
-| Supabase API / Auth | `0.0.0.0:8000` | `API_GW_BIND_ADDRESS`、`API_GW_HTTP_PORT`（或 `KONG_HTTP_PORT`）|
-| Postgres | 不发布 | 通过 `docker-compose.db-access.yml` 显式开启 |
-| 事务连接池 | 不发布 | 通过 `docker-compose.db-access.yml` 显式开启 |
-
-远程管理后台请使用宿主机反向代理；只有明确设置 `ADMIN_BIND_ADDRESS=0.0.0.0` 才会直接对外发布后台。若反向代理也代理 Supabase Auth，可设置 `API_GW_BIND_ADDRESS=127.0.0.1`，并把 `SUPABASE_URL` 配置为后台服务和浏览器都能访问的代理地址。
-
-例如下面的本地配置可避开常见端口冲突。容器内部端口不变；所有浏览器可见 URL 都必须使用对应的宿主端口。
-
-```env
-CHECK_CX_PORT=13000
-ADMIN_PORT=13001
-API_GW_HTTP_PORT=18000
-
-SUPABASE_PUBLIC_URL=http://localhost:18000
-API_EXTERNAL_URL=http://localhost:18000/auth/v1
-SITE_URL=http://localhost:13001
-ADDITIONAL_REDIRECT_URLS=http://localhost:13001/auth/callback
-APP_URL=http://localhost:13001
-```
-
-一键本地栈请保持 `SUPABASE_URL` 为空：Compose 会自动选择正确的内部或 host-gateway 地址，并跟随自定义的 API 端口。局域网/公网部署则将它设为浏览器能访问的 Supabase API 外部地址。启动前先校验实际展开后的配置：
-
-```bash
-docker compose config -q
-docker compose up -d
-```
-
-临时需要从宿主机直连 SQL 时，使用显式 opt-in 的 override；两个数据库端口只绑定到回环地址：
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.db-access.yml up -d
-```
-
-#### 更新已有的一键栈
-
-使用 `./deploy.sh` 进行 fast-forward 更新。它会在替换应用容器前执行新加入的 public 数据库迁移、拒绝已发布迁移被修改或删除，并按实际面板端口检查就绪状态。外部 Supabase 项目仍需手动按 [`docs/OPERATIONS.md`](docs/OPERATIONS.md) 执行迁移后再部署。
-
-#### 开启管理后台登录
-
-管理后台通过 Supabase Auth 走 GitHub OAuth 登录。创建一个 GitHub OAuth 应用，回调地址填 `http://<主机IP或域名>:<API_GW_HTTP_PORT>/auth/v1/callback`（默认即 `http://localhost:8000/auth/v1/callback`），然后在 `.env` 中配置：
-
-```env
-GITHUB_ENABLED=true
-GITHUB_CLIENT_ID=...
-GITHUB_SECRET=...
-ADMIN_EMAILS=your@email.com
-# 同机访问可保持默认；局域网/公网访问改为 http://<主机IP或域名>:3001
-APP_URL=http://localhost:3001
-```
-
-#### 生产部署
-
-栈出厂使用公开演示 JWT 与默认密码——对外暴露前务必全部替换。用 vendored 的上游脚本生成生产密钥，写入 `.env`：
-
-```bash
-sh docker/supabase-stack/utils/generate-keys.sh       # 生成 JWT_SECRET / ANON_KEY / SERVICE_ROLE_KEY 等
-```
-
-至少替换：`POSTGRES_PASSWORD`、`JWT_SECRET`、`ANON_KEY`、`SERVICE_ROLE_KEY`、`DASHBOARD_USERNAME/PASSWORD`、`SECRET_KEY_BASE`、`VAULT_ENC_KEY`、`PG_META_CRYPTO_KEY`。局域网/公网访问还需将 `SUPABASE_PUBLIC_URL`、`API_EXTERNAL_URL`、`APP_URL`、`SUPABASE_URL` 设为主机实际地址。
-
-已有云 Supabase 项目？在 `.env` 设置 `SUPABASE_URL` 与对应 key，面板与管理后台会继续使用云端数据库（本地 Supabase 栈闲置运行）。
+GitHub OAuth 的回调地址是 `http://localhost:3000/api/auth/callback/github`。在 `.env` 填 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`BETTER_AUTH_SECRET`，并把邀请邮箱写入 `admin_users`。
 
 ### 本地开发
 
-要求：Node.js >= 22，pnpm 10，一个 Supabase 项目。
+要求 Node.js >= 22、pnpm 10、PostgreSQL 17。
 
 ```bash
 pnpm install
-cp .env.example .env.dev   # 注意：pnpm dev 读取的是 .env.dev
+cp .env.example .env.local
 pnpm dev
+pnpm worker
 ```
 
-首次运行需要初始化数据库并添加监控配置：
-
-1. 执行 `supabase/schema.sql` 初始化表结构（已有数据库则按顺序执行 `supabase/migrations/`）。
-2. 添加模型与配置（示例 SQL 见下方，或直接用管理后台操作）。
-
-```sql
--- 1) 先创建模型
-INSERT INTO check_models (type, model)
-VALUES ('openai', 'gpt-4o-mini')
-ON CONFLICT (type, model) DO NOTHING;
-
--- 2) 再创建配置实例
-INSERT INTO check_configs (name, type, model_id, endpoint, api_key, enabled)
-SELECT 'OpenAI GPT-4o', 'openai', id,
-       'https://api.openai.com/v1/chat/completions',
-       'sk-your-api-key', true
-FROM check_models
-WHERE type = 'openai' AND model = 'gpt-4o-mini';
-```
+已有旧 Supabase 库时，用 `SOURCE_DATABASE_URL` 和 `DATABASE_URL` 运行 `pnpm migrate:supabase`。主键会保留，Supabase Auth 的用户 id 不会迁移。
 
 ## 管理后台
 
-日常维护模型、配置、分组、通知不需要写 SQL——用配套管理后台 [`check-cx-admin`](https://github.com/BingZi-233/check-cx-admin)（GitHub OAuth 登录，同一 Supabase 数据库）点点点即可。
+模型、模板、检测配置、分组、通知、邀请用户和运行设置都在 `/admin`。成员只能管理自己的分组。
 
 ## 配置参考
 
-### 环境变量
-
-| 变量 | 必需 | 默认值 | 说明 |
-|---|---|---|---|
-| `SUPABASE_URL` | 是 | - | Supabase 项目 URL |
-| `SUPABASE_PUBLISHABLE_OR_ANON_KEY` | 是 | - | Supabase 公共访问 Key |
-| `SUPABASE_SERVICE_ROLE_KEY` | 是 | - | Service Role Key（服务端使用，勿暴露） |
-| `CHECK_NODE_ID` | 否 | `local` | 节点身份，多节点选主用 |
-| `CHECK_POLL_INTERVAL_SECONDS` | 否 | `60` | 检测间隔（15–600 秒） |
-| `CHECK_CONCURRENCY` | 否 | `5` | 最大并发（1–20） |
-| `OFFICIAL_STATUS_CHECK_INTERVAL_SECONDS` | 否 | `300` | 官方状态轮询间隔（60–3600 秒） |
-| `HISTORY_RETENTION_DAYS` | 否 | `30` | 历史保留天数（7–365） |
+环境变量见 [运维手册](docs/OPERATIONS.md)。检测间隔、并发和保留天数可以在后台修改；环境变量只作为首次默认值。
 
 ### 状态 API
 
-- `GET /api/dashboard?trendPeriod=7d|15d|30d` — Dashboard 聚合数据（带 ETag）
-- `GET /api/group/[groupName]?trendPeriod=7d|15d|30d` — 分组详情数据
-- `GET /api/v1/status?group=...&model=...` — 对外只读状态 API
+- `GET /api/v1/status?group=...&model=...` — 对外只读状态，字段与原先兼容
 
 ## 文档
 

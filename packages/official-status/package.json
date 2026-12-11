@@ -1,0 +1,12 @@
+{
+  "name": "@check-cx/official-status",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@check-cx/domain": "workspace:*"
+  }
+}

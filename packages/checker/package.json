@@ -1,0 +1,18 @@
+{
+  "name": "@check-cx/checker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.46",
+    "@ai-sdk/google": "^4.0.59",
+    "@ai-sdk/openai": "^4.0.53",
+    "@ai-sdk/openai-compatible": "^3.0.41",
+    "@check-cx/domain": "workspace:*",
+    "ai": "^7.0.87",
+    "p-limit": "^7.3.0"
+  }
+}

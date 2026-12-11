@@ -63,156 +63,51 @@ One-click light/dark theme toggle, follows your system preference automatically.
 
 ### 🏗️ Production-Ready Design
 
-- Multi-node deployments auto-elect a leader (via database leases) — run as many replicas as you like without duplicate polling.
+- The panel and the checker are separate processes. Checks run only in the worker; pages read precomputed snapshots.
 - Automatic retries on network hiccups — transient aborts never cause false alarms.
-- API keys live only in the database and are read only server-side — never in the frontend or config files.
-- History data is pruned automatically by retention days.
+- API keys live only in the database and are read only server-side — never in the frontend or the public API.
+- History is partitioned by month and dropped by partition when it expires.
 
 ## Getting Started
 
-### One-Command Stack (Docker, Recommended)
+### Docker
 
-`docker-compose.yml` bundles the full self-hosted [Supabase stack](https://github.com/supabase/supabase/tree/master/docker) (Postgres, PostgREST, GoTrue, Storage, Realtime, Studio, API gateway) plus the Check CX panel and admin panel. Tables are auto-created on first start — no cloud Supabase project, no manual SQL.
+`docker-compose.yml` runs PostgreSQL, the panel, and the checker. Tables are created on first start.
 
 ```bash
-git clone https://github.com/BingZi-233/check-cx.git
-cd check-cx
 cp .env.example .env
-docker compose up -d
+docker compose up -d --build
 ```
 
-Open:
+- Panel `http://localhost:3000`
+- Admin `http://localhost:3000/admin`
 
-- **Panel** `http://localhost:3000` — works with zero config
-- **Admin** `http://localhost:3001` — sign-in requires GitHub OAuth (see below)
-- **Supabase API** `http://localhost:8000`
+The GitHub OAuth callback is `http://localhost:3000/api/auth/callback/github`. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `BETTER_AUTH_SECRET`, then invite the email in `admin_users`.
 
-All knobs live in `.env` (annotated, copy of the upstream Supabase `.env.example` plus Check CX variables).
+### Local development
 
-#### Port exposure and non-default ports
-
-The default stack publishes only the panel and Supabase API/Auth to the network. The admin panel is loopback-only, while Postgres and the transaction pooler stay inside the Docker network.
-
-| Service | Default binding | Variable |
-|---|---|---|
-| Panel | `0.0.0.0:3000` | `CHECK_CX_BIND_ADDRESS`, `CHECK_CX_PORT` |
-| Admin | `127.0.0.1:3001` | `ADMIN_BIND_ADDRESS`, `ADMIN_PORT` |
-| Supabase API / Auth | `0.0.0.0:8000` | `API_GW_BIND_ADDRESS`, `API_GW_HTTP_PORT` (or `KONG_HTTP_PORT`) |
-| Postgres | not published | opt in with `docker-compose.db-access.yml` |
-| Transaction pooler | not published | opt in with `docker-compose.db-access.yml` |
-
-Use a host reverse proxy for remote admin access. Directly exposing the admin panel requires an explicit `ADMIN_BIND_ADDRESS=0.0.0.0`. If a reverse proxy also fronts Supabase Auth, set `API_GW_BIND_ADDRESS=127.0.0.1` and make `SUPABASE_URL` the proxy URL reachable by both the admin server and the browser.
-
-For example, this local profile avoids common conflicts. Container ports stay unchanged; every browser-visible URL must use the matching host port.
-
-```env
-CHECK_CX_PORT=13000
-ADMIN_PORT=13001
-API_GW_HTTP_PORT=18000
-
-SUPABASE_PUBLIC_URL=http://localhost:18000
-API_EXTERNAL_URL=http://localhost:18000/auth/v1
-SITE_URL=http://localhost:13001
-ADDITIONAL_REDIRECT_URLS=http://localhost:13001/auth/callback
-APP_URL=http://localhost:13001
-```
-
-Leave `SUPABASE_URL` empty for the bundled local stack: Compose selects the right internal or host-gateway URL, including a customized API port. For LAN/public deployment, set it to the browser-reachable external Supabase API URL. Validate the resolved configuration before starting:
-
-```bash
-docker compose config -q
-docker compose up -d
-```
-
-For temporary host-side SQL access, use the opt-in override. It binds both database ports to loopback only:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.db-access.yml up -d
-```
-
-#### Updating an existing bundled stack
-
-Use `./deploy.sh` for a fast-forward update. It applies newly added public database migrations before replacing the application containers, refuses modified/deleted migration history, and checks the actual panel port. External Supabase projects remain manual: apply the migrations in [`docs/OPERATIONS.md`](docs/OPERATIONS.md) before deploying.
-
-#### Enabling admin sign-in
-
-Admin authenticates via Supabase Auth with GitHub OAuth. Create a GitHub OAuth app with callback URL `http://<host-or-domain>:<API_GW_HTTP_PORT>/auth/v1/callback` (default: `http://localhost:8000/auth/v1/callback`), then set in `.env`:
-
-```env
-GITHUB_ENABLED=true
-GITHUB_CLIENT_ID=...
-GITHUB_SECRET=...
-ADMIN_EMAILS=your@email.com
-# 同机访问可保持默认；局域网/公网访问改为 http://<主机IP或域名>:3001
-APP_URL=http://localhost:3001
-```
-
-#### Production deployment
-
-The stack ships with public demo JWTs and passwords — replace them before exposing to any network. Generate production secrets with the vendored upstream helpers, then set in `.env`:
-
-```bash
-sh docker/supabase-stack/utils/generate-keys.sh       # JWT_SECRET / ANON_KEY / SERVICE_ROLE_KEY 等
-```
-
-At minimum change: `POSTGRES_PASSWORD`, `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `DASHBOARD_USERNAME/PASSWORD`, `SECRET_KEY_BASE`, `VAULT_ENC_KEY`, `PG_META_CRYPTO_KEY`. For LAN/public access also set `SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `APP_URL` and `SUPABASE_URL` to your host address.
-
-Already using a cloud Supabase project? Set `SUPABASE_URL` and your keys in `.env` — the panel and admin will keep using the cloud database (the bundled Supabase services simply sit idle).
-
-### Local Development
-
-Requirements: Node.js >= 22, pnpm 10, and a Supabase project.
+Requirements: Node.js >= 22, pnpm 10, PostgreSQL 17.
 
 ```bash
 pnpm install
-cp .env.example .env.dev   # Note: pnpm dev reads .env.dev
+cp .env.example .env.local
 pnpm dev
+pnpm worker
 ```
 
-First run: initialize the database and add monitoring configs.
+To import an existing Supabase database, set `SOURCE_DATABASE_URL` and `DATABASE_URL`, then run `pnpm migrate:supabase`. Primary keys are preserved. Supabase Auth user ids are not.
 
-1. Run `supabase/schema.sql` to create tables (for existing databases, run `supabase/migrations/` in order).
-2. Add models and configs (sample SQL below, or just use the admin panel).
+## Admin
 
-```sql
--- 1) Create the model first
-INSERT INTO check_models (type, model)
-VALUES ('openai', 'gpt-4o-mini')
-ON CONFLICT (type, model) DO NOTHING;
+Models, templates, check configs, groups, notifications, invites, and runtime settings live at `/admin`. Members can manage only their own group.
 
--- 2) Then create the config instance
-INSERT INTO check_configs (name, type, model_id, endpoint, api_key, enabled)
-SELECT 'OpenAI GPT-4o', 'openai', id,
-       'https://api.openai.com/v1/chat/completions',
-       'sk-your-api-key', true
-FROM check_models
-WHERE type = 'openai' AND model = 'gpt-4o-mini';
-```
+## Configuration
 
-## Admin Panel
-
-No SQL needed for day-to-day maintenance of models, configs, groups, and notifications — use the companion admin panel [`check-cx-admin`](https://github.com/BingZi-233/check-cx-admin) (GitHub OAuth login, same Supabase database).
-
-## Configuration Reference
-
-### Environment Variables
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `SUPABASE_URL` | Yes | - | Supabase project URL |
-| `SUPABASE_PUBLISHABLE_OR_ANON_KEY` | Yes | - | Supabase publishable / anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes | - | Service Role Key (server-side only, never expose) |
-| `CHECK_NODE_ID` | No | `local` | Node identity, used for multi-node leader election |
-| `CHECK_POLL_INTERVAL_SECONDS` | No | `60` | Poll interval (15–600s) |
-| `CHECK_CONCURRENCY` | No | `5` | Max concurrency (1–20) |
-| `OFFICIAL_STATUS_CHECK_INTERVAL_SECONDS` | No | `300` | Official status poll interval (60–3600s) |
-| `HISTORY_RETENTION_DAYS` | No | `30` | History retention days (7–365) |
+See [Operations](docs/OPERATIONS.md). Poll interval, concurrency, and retention can be changed in admin; environment variables are only the initial defaults.
 
 ### Status API
 
-- `GET /api/dashboard?trendPeriod=7d|15d|30d` — Dashboard aggregate data (with ETag)
-- `GET /api/group/[groupName]?trendPeriod=7d|15d|30d` — Group detail data
-- `GET /api/v1/status?group=...&model=...` — Public read-only status API
+- `GET /api/v1/status?group=...&model=...` — public read-only status, same response shape as before
 
 ## Documentation
 

@@ -1,0 +1,16 @@
+{
+  "name": "@check-cx/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@check-cx/checker": "workspace:*",
+    "@check-cx/db": "workspace:*",
+    "@check-cx/domain": "workspace:*",
+    "@check-cx/official-status": "workspace:*",
+    "tsx": "^4.20.5"
+  }
+}

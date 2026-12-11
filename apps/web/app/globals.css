@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@source "../../../packages/board/src";
+@source "../../../packages/admin/src";
+
+body {
+  background: #fafafa;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background: #09090b;
+  }
+}
