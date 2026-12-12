@@ -1,5 +1,6 @@
-import { BoardHome, type BoardRow } from "@check-cx/board";
-import { listActiveNotifications, listBoardSnapshots, listGroups, listOfficialStatuses } from "@check-cx/db";
+import { BoardHome, type BoardRow } from "@/components/status/board";
+import { getRuntimeSettings, listActiveNotifications, listBoardSnapshots, listGroups, listOfficialStatuses } from "@check-cx/db";
+import { readSite } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -9,11 +10,13 @@ function periodOf(value: string | undefined): "7d" | "15d" | "30d" {
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ trendPeriod?: string }> }) {
   const params = await searchParams;
-  const [rows, groups, notices, official] = await Promise.all([
+  const [rows, groups, notices, official, settings, site] = await Promise.all([
     listBoardSnapshots(),
     listGroups(),
     listActiveNotifications(),
     listOfficialStatuses(),
+    getRuntimeSettings(),
+    readSite(),
   ]);
   const boardRows: BoardRow[] = rows.map((row) => ({
     configId: row.configId,
@@ -35,6 +38,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       notices={notices.map((notice) => ({ id: notice.id, message: notice.message, level: notice.level }))}
       official={official}
       period={periodOf(params.trendPeriod)}
+      pollIntervalSeconds={settings.pollIntervalSeconds}
+      brand={site.brand}
     />
   );
 }

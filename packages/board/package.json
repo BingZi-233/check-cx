@@ -7,13 +7,13 @@
     ".": "./src/index.tsx"
   },
   "dependencies": {
-    "@check-cx/domain": "workspace:*",
     "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "react-dom": "19.2.4"
   },
   "peerDependencies": {
     "next": "16.2.12"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17"
   }
 }

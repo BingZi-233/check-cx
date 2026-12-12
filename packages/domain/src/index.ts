@@ -298,12 +298,21 @@ export interface RequestTemplateShape {
   metadata?: Record<string, unknown> | null;
 }
 
+export type ApiStyle = "chat" | "responses" | "native";
+
+export const API_STYLES: Record<ProviderType, readonly ApiStyle[]> = {
+  openai: ["chat", "responses"],
+  anthropic: ["native"],
+  gemini: ["native", "chat"],
+};
+
 export interface ResolvedCheckTarget {
   id: string;
   name: string;
   type: ProviderType;
   model: string;
   endpoint: string;
+  apiStyle: ApiStyle;
   apiKey: string;
   groupName: string | null;
   isMaintenance: boolean;
@@ -347,3 +356,106 @@ export function pushTimeline(existing: TimelinePoint[], point: TimelinePoint): T
 export function isProviderType(value: string): value is ProviderType {
   return value === "openai" || value === "gemini" || value === "anthropic";
 }
+
+export function defaultApiStyle(type: ProviderType): ApiStyle {
+  if (type === "openai") return "chat";
+  return "native";
+}
+
+export function isApiStyleFor(type: ProviderType, style: string): style is ApiStyle {
+  return (API_STYLES[type] as readonly string[]).includes(style);
+}
+
+const LEGACY_ENDPOINT_SUFFIX =
+  /\/(?:chat\/completions|responses|messages|models\/[^/:]+:(?:generateContent|streamGenerateContent))$/;
+
+/** 从旧的完整请求地址推断接口。已经是 baseURL 时不要再调用。 */
+export function inferApiStyle(type: ProviderType, endpoint: string): ApiStyle {
+  const path = endpoint.trim().split(/[?#]/)[0].replace(/\/+$/, "");
+  if (type === "openai") return /\/responses$/.test(path) ? "responses" : "chat";
+  if (type === "anthropic") return "native";
+  return /\/models\/[^/:]+:(?:generateContent|streamGenerateContent)$/.test(path) ? "native" : "chat";
+}
+
+function versionPath(type: ProviderType, apiStyle: ApiStyle): string {
+  if (type === "gemini") return apiStyle === "chat" ? "/v1beta/openai" : "/v1beta";
+  return "/v1";
+}
+
+export function normalizeBaseURL(type: ProviderType, input: string, apiStyle: ApiStyle = defaultApiStyle(type)): string {
+  if (!isProviderType(type)) throw new Error("提供商类型无效");
+  if (!isApiStyleFor(type, apiStyle)) throw new Error("接口与提供商类型不匹配");
+  const trimmed = input.trim();
+  if (!trimmed) throw new Error("Base URL 不能为空");
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new Error("Base URL 格式无效");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("Base URL 必须使用 http 或 https");
+  }
+  let path = url.pathname.replace(/\/+$/, "");
+  path = path.replace(LEGACY_ENDPOINT_SUFFIX, "").replace(/\/+$/, "");
+  if (path === "") path = versionPath(type, apiStyle);
+  return `${url.origin}${path}${url.search}`;
+}
+
+function withoutModelSuffix(name: string, model: string): string {
+  const trimmed = name.trim();
+  const id = model.trim();
+  if (!trimmed) return "";
+  if (!id) return trimmed;
+  const suffix = ` / ${id}`;
+  if (!trimmed.endsWith(suffix)) return trimmed;
+  const prefix = trimmed.slice(0, -suffix.length).trim();
+  return prefix || trimmed;
+}
+
+/** 同一连接的旧配置名：去掉「 / 模型」后若一致就用它，否则用第一条去掉后缀后的名称。调用方按创建时间排好序。 */
+export function connectionNameFromConfigs(rows: Array<{ name: string; model: string }>): string {
+  const labeled = rows
+    .map((row) => ({ raw: row.name.trim(), stripped: withoutModelSuffix(row.name, row.model) }))
+    .filter((row) => row.raw || row.stripped);
+  if (labeled.length === 0) return "";
+  const stripped = labeled.map((row) => row.stripped).filter(Boolean);
+  if (new Set(stripped).size === 1) return stripped[0] ?? labeled[0].raw;
+  return stripped[0] || labeled[0].raw;
+}
+
+/** 面板上一个被检测模型的显示名。 */
+export function monitoredModelName(connectionName: string, model: string): string {
+  const name = connectionName.trim();
+  const id = model.trim();
+  if (!name) return id;
+  if (!id) return name;
+  if (name === id || name.endsWith(` / ${id}`)) return name;
+  return `${name} / ${id}`;
+}
+
+export {
+  DEFAULT_SITE_DESCRIPTION,
+  DEFAULT_SITE_TITLE,
+  SITE_DESCRIPTION_MAX,
+  SITE_FOOTER_LINKS_MAX,
+  SITE_FOOTER_TEXT_MAX,
+  SITE_IMAGE_MAX_BYTES,
+  SITE_IMAGE_MIMES,
+  SITE_LINK_TEXT_MAX,
+  SITE_TITLE_MAX,
+  SITE_URL_MAX,
+  acceptSiteImage,
+  isSiteImageMime,
+  parseFooterLinks,
+  parsePublicHttpUrl,
+  parseSiteDescription,
+  parseSiteFooterText,
+  parseSiteTitle,
+  parseThemeColor,
+  readFooterLinks,
+  siteImageTypesMatch,
+  sniffSiteImage,
+  themeForeground,
+} from "./site.ts";
+export type { SiteFooterLink, SiteImageMime } from "./site.ts";

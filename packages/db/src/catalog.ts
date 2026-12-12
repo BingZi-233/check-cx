@@ -1,10 +1,11 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { ProviderType, ResolvedCheckTarget } from "@check-cx/domain";
-import { isProviderType, mergeTemplate, typesMatch } from "@check-cx/domain";
+import { isApiStyleFor, isProviderType, mergeTemplate, monitoredModelName, typesMatch } from "@check-cx/domain";
 import { getDb } from "./client.ts";
 import {
   adminUsers,
   checkConfigs,
+  checkConnections,
   checkModels,
   checkRequestTemplates,
   groupInfo,
@@ -15,13 +16,13 @@ export async function listCheckTargets(): Promise<ResolvedCheckTarget[]> {
   const rows = await getDb()
     .select({
       id: checkConfigs.id,
-      name: checkConfigs.name,
-      type: checkConfigs.type,
-      endpoint: checkConfigs.endpoint,
-      apiKey: checkConfigs.apiKey,
-      groupName: checkConfigs.groupName,
-      isMaintenance: checkConfigs.isMaintenance,
-      enabled: checkConfigs.enabled,
+      connectionName: checkConnections.name,
+      type: checkConnections.type,
+      endpoint: checkConnections.endpoint,
+      apiStyle: checkConnections.apiStyle,
+      apiKey: checkConnections.apiKey,
+      groupName: checkConnections.groupName,
+      isMaintenance: checkConnections.isMaintenance,
       model: checkModels.model,
       modelType: checkModels.type,
       templateType: checkRequestTemplates.type,
@@ -29,14 +30,17 @@ export async function listCheckTargets(): Promise<ResolvedCheckTarget[]> {
       metadata: checkRequestTemplates.metadata,
     })
     .from(checkConfigs)
+    .innerJoin(checkConnections, eq(checkConnections.id, checkConfigs.connectionId))
     .innerJoin(checkModels, eq(checkModels.id, checkConfigs.modelId))
     .leftJoin(checkRequestTemplates, eq(checkRequestTemplates.id, checkModels.templateId))
-    .where(eq(checkConfigs.enabled, true))
+    .where(and(eq(checkConnections.enabled, true), eq(checkConfigs.enabled, true)))
     .orderBy(asc(checkConfigs.id));
 
   const targets: ResolvedCheckTarget[] = [];
   for (const row of rows) {
-    if (!isProviderType(row.type) || !typesMatch(row.type, row.modelType, row.templateType)) continue;
+    if (!isProviderType(row.type) || !isApiStyleFor(row.type, row.apiStyle) || !typesMatch(row.type, row.modelType, row.templateType)) {
+      continue;
+    }
     const merged = mergeTemplate(
       row.templateType
         ? {
@@ -48,10 +52,11 @@ export async function listCheckTargets(): Promise<ResolvedCheckTarget[]> {
     );
     targets.push({
       id: row.id,
-      name: row.name,
+      name: monitoredModelName(row.connectionName, row.model),
       type: row.type,
       model: row.model,
       endpoint: row.endpoint,
+      apiStyle: row.apiStyle,
       apiKey: row.apiKey,
       groupName: row.groupName,
       isMaintenance: row.isMaintenance,
@@ -70,8 +75,32 @@ export async function listModels() {
   return getDb().select().from(checkModels).orderBy(asc(checkModels.type), asc(checkModels.model));
 }
 
-export async function listConfigs() {
-  return getDb().select().from(checkConfigs).orderBy(asc(checkConfigs.name));
+export async function listConnections() {
+  const db = getDb();
+  const [connections, models] = await Promise.all([
+    db.select().from(checkConnections).orderBy(asc(checkConnections.name), asc(checkConnections.id)),
+    db
+      .select({
+        id: checkConfigs.id,
+        connectionId: checkConfigs.connectionId,
+        modelId: checkConfigs.modelId,
+        enabled: checkConfigs.enabled,
+        model: checkModels.model,
+      })
+      .from(checkConfigs)
+      .innerJoin(checkModels, eq(checkModels.id, checkConfigs.modelId))
+      .orderBy(asc(checkModels.model)),
+  ]);
+  const grouped = new Map<string, typeof models>();
+  for (const model of models) {
+    const list = grouped.get(model.connectionId) ?? [];
+    list.push(model);
+    grouped.set(model.connectionId, list);
+  }
+  return connections.map((connection) => ({
+    ...connection,
+    models: grouped.get(connection.id) ?? [],
+  }));
 }
 
 export async function listGroups() {
@@ -110,4 +139,4 @@ export async function bindAdminAuth(email: string, authUserId: string): Promise<
     .where(eq(adminUsers.email, email.toLowerCase()));
 }
 
-export { checkConfigs, checkModels, checkRequestTemplates, groupInfo, systemNotifications, adminUsers };
+export { checkConfigs, checkConnections, checkModels, checkRequestTemplates, groupInfo, systemNotifications, adminUsers };

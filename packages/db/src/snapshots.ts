@@ -3,13 +3,14 @@ import {
   availabilityPct,
   emptyAvailability,
   emptyStatistics,
+  monitoredModelName,
   type AvailabilityStat,
   type IntelligenceStat,
   type ProviderStatistics,
   type TimelinePoint,
 } from "@check-cx/domain";
 import { getDb } from "./client.ts";
-import { checkConfigs, checkModels, checkSnapshots } from "./schema.ts";
+import { checkConfigs, checkConnections, checkModels, checkSnapshots } from "./schema.ts";
 
 export interface SnapshotRow {
   configId: string;
@@ -160,30 +161,34 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
   const rows = await getDb()
     .select({
       id: checkConfigs.id,
-      name: checkConfigs.name,
-      type: checkConfigs.type,
-      endpoint: checkConfigs.endpoint,
-      enabled: checkConfigs.enabled,
-      isMaintenance: checkConfigs.isMaintenance,
-      groupName: checkConfigs.groupName,
+      configEnabled: checkConfigs.enabled,
+      connectionName: checkConnections.name,
+      type: checkConnections.type,
+      endpoint: checkConnections.endpoint,
+      connectionEnabled: checkConnections.enabled,
+      isMaintenance: checkConnections.isMaintenance,
+      groupName: checkConnections.groupName,
       model: checkModels.model,
     })
     .from(checkConfigs)
+    .innerJoin(checkConnections, eq(checkConnections.id, checkConfigs.connectionId))
     .innerJoin(checkModels, eq(checkModels.id, checkConfigs.modelId))
     .where(eq(checkConfigs.id, configId))
     .limit(1);
   const row = rows[0];
   if (!row) return;
+  const name = monitoredModelName(row.connectionName, row.model);
+  const enabled = row.connectionEnabled && row.configEnabled;
   await getDb()
     .insert(checkSnapshots)
     .values({
       configId: row.id,
-      name: row.name,
+      name,
       type: row.type,
       model: row.model,
       groupName: row.groupName,
       endpoint: row.endpoint,
-      enabled: row.enabled,
+      enabled,
       isMaintenance: row.isMaintenance,
       latest: null,
       timeline: [],
@@ -195,12 +200,12 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
     .onConflictDoUpdate({
       target: checkSnapshots.configId,
       set: {
-        name: row.name,
+        name,
         type: row.type,
         model: row.model,
         groupName: row.groupName,
         endpoint: row.endpoint,
-        enabled: row.enabled,
+        enabled,
         isMaintenance: row.isMaintenance,
         updatedAt: new Date(),
       },

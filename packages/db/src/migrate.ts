@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSql } from "./client.ts";
 
-const MIGRATION_ID = "0001_init";
+const MIGRATIONS = ["0001_init", "0002_base_url", "0003_connections", "0004_site_settings"];
 
 function statements(sqlText: string): string[] {
   return sqlText
@@ -20,12 +20,14 @@ export async function migrate(): Promise<void> {
       applied_at timestamptz NOT NULL DEFAULT now()
     )
   `;
-  const applied = await sql<{ id: string }[]>`SELECT id FROM schema_migrations WHERE id = ${MIGRATION_ID}`;
-  if (applied.length > 0) return;
-
-  const file = join(dirname(fileURLToPath(import.meta.url)), "sql", "0001_init.sql");
-  for (const statement of statements(readFileSync(file, "utf8"))) {
-    await sql.unsafe(statement);
+  for (const id of MIGRATIONS) {
+    const applied = await sql<{ id: string }[]>`SELECT id FROM schema_migrations WHERE id = ${id}`;
+    if (applied.length > 0) continue;
+    const file = join(dirname(fileURLToPath(import.meta.url)), "sql", `${id}.sql`);
+    const parts = statements(readFileSync(file, "utf8"));
+    await sql.begin(async (tx) => {
+      for (const statement of parts) await tx.unsafe(statement);
+      await tx`INSERT INTO schema_migrations (id) VALUES (${id}) ON CONFLICT (id) DO NOTHING`;
+    });
   }
-  await sql`INSERT INTO schema_migrations (id) VALUES (${MIGRATION_ID}) ON CONFLICT (id) DO NOTHING`;
 }

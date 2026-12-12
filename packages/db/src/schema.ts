@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  customType,
   doublePrecision,
   integer,
   jsonb,
@@ -11,7 +12,25 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { AvailabilityStat, IntelligenceStat, ProviderStatistics, TimelinePoint } from "@check-cx/domain";
+import type {
+  AvailabilityStat,
+  IntelligenceStat,
+  ProviderStatistics,
+  SiteFooterLink,
+  TimelinePoint,
+} from "@check-cx/domain";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType() {
+    return "bytea";
+  },
+  toDriver(value) {
+    return Buffer.isBuffer(value) ? value : Buffer.from(value);
+  },
+  fromDriver(value) {
+    return Buffer.isBuffer(value) ? value : Buffer.from(value);
+  },
+});
 
 export const checkRequestTemplates = pgTable("check_request_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -36,11 +55,11 @@ export const checkModels = pgTable(
   (table) => [unique("check_models_type_model_key").on(table.type, table.model)],
 );
 
-export const checkConfigs = pgTable("check_configs", {
+export const checkConnections = pgTable("check_connections", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   type: text("type").notNull(),
-  modelId: uuid("model_id").notNull(),
+  apiStyle: text("api_style").notNull(),
   endpoint: text("endpoint").notNull(),
   apiKey: text("api_key").notNull(),
   enabled: boolean("enabled").notNull().default(true),
@@ -49,6 +68,19 @@ export const checkConfigs = pgTable("check_configs", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const checkConfigs = pgTable(
+  "check_configs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id").notNull(),
+    modelId: uuid("model_id").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("check_configs_connection_model_key").on(table.connectionId, table.modelId)],
+);
 
 export const checkHistory = pgTable("check_history", {
   id: bigint("id", { mode: "number" }).generatedByDefaultAsIdentity(),
@@ -108,6 +140,22 @@ export const runtimeSettings = pgTable("runtime_settings", {
   concurrency: integer("concurrency").notNull(),
   retentionDays: integer("retention_days").notNull(),
   officialStatusIntervalSeconds: integer("official_status_interval_seconds").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const siteSettings = pgTable("site_settings", {
+  id: smallint("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  logoUrl: text("logo_url"),
+  logoData: bytea("logo_data"),
+  logoMime: text("logo_mime"),
+  faviconUrl: text("favicon_url"),
+  faviconData: bytea("favicon_data"),
+  faviconMime: text("favicon_mime"),
+  footerText: text("footer_text").notNull(),
+  footerLinks: jsonb("footer_links").$type<SiteFooterLink[]>().notNull(),
+  themeColor: text("theme_color"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

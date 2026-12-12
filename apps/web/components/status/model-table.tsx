@@ -1,0 +1,76 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AvailabilityMeter, IntelligenceMeter, LatencyMeter, StatusMark } from "@/components/status/meters";
+import { availabilityOf, rowDomId, statusOf } from "@/components/status/readout";
+import type { BoardRow, TrendPeriod } from "@/components/status/types";
+
+function CellLabel({ children }: { children: string }) {
+  return <span className="scale-label mb-1 block text-muted-foreground md:hidden">{children}</span>;
+}
+
+export function ModelTable({ rows, period }: { rows: BoardRow[]; period: TrendPeriod }) {
+  if (rows.length === 0) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>这个分组还没有模型</EmptyTitle>
+          <EmptyDescription>把连接放进这个分组后，每个模型的应答会记在这里。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
+  return (
+    <Table className="recorder-table table-fixed text-sm">
+      <TableCaption className="sr-only">模型检测结果</TableCaption>
+      <colgroup>
+        <col style={{ width: "112px" }} />
+        <col style={{ width: "22%" }} />
+        <col style={{ width: "18%" }} />
+        <col style={{ width: "18%" }} />
+        <col style={{ width: "16%" }} />
+        <col />
+      </colgroup>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="scale-label font-normal text-muted-foreground">状态</TableHead>
+          <TableHead className="scale-label font-normal text-muted-foreground">名称</TableHead>
+          <TableHead className="scale-label font-normal text-muted-foreground">模型</TableHead>
+          <TableHead className="scale-label font-normal text-muted-foreground">可用性</TableHead>
+          <TableHead className="scale-label font-normal text-muted-foreground">智力分</TableHead>
+          <TableHead className="scale-label font-normal text-muted-foreground">延迟</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const status = statusOf(row);
+          return (
+            <TableRow key={row.configId} id={rowDomId(row.configId)} tabIndex={-1} className="recorder-target">
+              <TableCell className="whitespace-normal">
+                <StatusMark status={status} />
+              </TableCell>
+              <TableCell className="whitespace-normal">
+                <span className="font-medium">{row.name}</span>
+                <span className="mt-0.5 block font-mono text-xs text-muted-foreground">{row.type}</span>
+                <span className="mt-0.5 block font-mono text-[0.8125rem] break-all text-muted-foreground md:hidden">{row.model}</span>
+              </TableCell>
+              <TableCell className="recorder-omit font-mono text-[0.8125rem] break-all whitespace-normal">{row.model}</TableCell>
+              <TableCell className="whitespace-normal">
+                <CellLabel>可用性</CellLabel>
+                <AvailabilityMeter value={availabilityOf(row, period)} />
+              </TableCell>
+              <TableCell className="whitespace-normal">
+                <CellLabel>智力分</CellLabel>
+                <IntelligenceMeter stat={row.intelligence} />
+              </TableCell>
+              <TableCell className="whitespace-normal">
+                <CellLabel>延迟</CellLabel>
+                <LatencyMeter ms={row.latest?.latencyMs ?? null} status={status} />
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}

@@ -12,10 +12,9 @@ import {
 } from "@check-cx/domain";
 import { generateChallenge, validateResponse } from "./challenge.ts";
 import { measureEndpointPing } from "./ping.ts";
+import { sanitize } from "./sanitize.ts";
 
 const EXCLUDED_METADATA_KEYS = new Set(["model", "prompt", "messages", "abortSignal"]);
-const API_PATH_SUFFIX = /\/(chat\/completions|responses|messages)\/?$/;
-const GOOGLE_ENDPOINT = /\/v\d+\w*\/models\/[^/:]+:(generateContent|streamGenerateContent)\/?$/;
 const REASONING_ALIASES: Record<string, "low" | "medium" | "high"> = {
   mini: "low",
   minimal: "low",
@@ -47,11 +46,6 @@ export interface CheckOutcome {
   } | null;
 }
 
-function deriveBaseURL(endpoint: string): string {
-  const [path] = endpoint.split("?");
-  return path.replace(API_PATH_SUFFIX, "");
-}
-
 function parseModel(model: string): { modelId: string; reasoningEffort?: "low" | "medium" | "high" } {
   const trimmed = model.trim();
   const match = trimmed.match(/^(.*?)[@#](mini|minimal|low|medium|high)$/i);
@@ -62,10 +56,6 @@ function parseModel(model: string): { modelId: string; reasoningEffort?: "low" |
     return { modelId: trimmed, reasoningEffort: "medium" };
   }
   return { modelId: trimmed };
-}
-
-function sanitize(message: string): string {
-  return message.replace(/sk-[a-z0-9_-]+/gi, "sk-***").replace(/bearer\s+\S+/gi, "bearer ***").slice(0, 500);
 }
 
 function stripThink(text: string): { content: string; think: string } {
@@ -110,6 +100,13 @@ function customFetch(endpoint: string, metadata: Record<string, unknown> | null,
   };
 }
 
+function providerBaseURL(endpoint: string): string {
+  const url = new URL(endpoint.trim());
+  url.search = "";
+  url.hash = "";
+  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+}
+
 function createModel(target: ResolvedCheckTarget) {
   const endpoint = target.endpoint.trim();
   const { modelId, reasoningEffort } = parseModel(target.model);
@@ -120,24 +117,24 @@ function createModel(target: ResolvedCheckTarget) {
     "User-Agent": "check-cx/0.1.0",
     ...(target.requestHeaders ?? {}),
   });
+  const baseURL = providerBaseURL(endpoint);
   if (target.type === "openai") {
-    const provider = createOpenAI({ apiKey: target.apiKey, baseURL: deriveBaseURL(endpoint), fetch: fetchImpl });
-    const responses = /\/responses\/?$/.test(endpoint.split("?")[0]);
-    return { model: responses ? provider.responses(modelId) : provider.chat(modelId), reasoningEffort: responses ? reasoningEffort : reasoningEffort };
+    const provider = createOpenAI({ apiKey: target.apiKey, baseURL, fetch: fetchImpl });
+    const model = target.apiStyle === "responses" ? provider.responses(modelId) : provider.chat(modelId);
+    return { model, reasoningEffort };
   }
   if (target.type === "anthropic") {
-    const provider = createAnthropic({ apiKey: target.apiKey, baseURL: deriveBaseURL(endpoint), fetch: fetchImpl });
+    const provider = createAnthropic({ apiKey: target.apiKey, baseURL, fetch: fetchImpl });
     return { model: provider(modelId), reasoningEffort: undefined };
   }
-  if (GOOGLE_ENDPOINT.test(endpoint)) {
-    const base = endpoint.match(/^(https:\/\/generativelanguage\.googleapis\.com\/v\d+\w*)/)?.[1] ?? endpoint;
-    const provider = createGoogle({ apiKey: target.apiKey, baseURL: base, fetch: fetchImpl });
+  if (target.type === "gemini" && target.apiStyle === "native") {
+    const provider = createGoogle({ apiKey: target.apiKey, baseURL, fetch: fetchImpl });
     return { model: provider(modelId), reasoningEffort: undefined };
   }
   const provider = createOpenAICompatible({
     name: "gemini",
     apiKey: target.apiKey,
-    baseURL: deriveBaseURL(endpoint),
+    baseURL,
     fetch: fetchImpl,
   });
   return { model: provider(modelId), reasoningEffort: undefined };

@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     "@check-cx/admin",
     "@check-cx/auth",
+    "@check-cx/checker",
     "@check-cx/board",
     "@check-cx/db",
     "@check-cx/domain",

@@ -3,6 +3,8 @@ export { migrate } from "./migrate.ts";
 export { dropExpiredPartitions, ensureMonthPartition, ensureMonthRange } from "./partitions.ts";
 export { getRuntimeSettings, saveRuntimeSettings } from "./settings.ts";
 export type { RuntimeSettings } from "./settings.ts";
+export { getSiteSettings, readSiteAsset, saveSiteSettings } from "./site.ts";
+export type { SiteAsset, SiteAssetWrite, SiteSettings, SiteSettingsWrite } from "./site.ts";
 export { bumpRevision, readRevision } from "./revision.ts";
 export {
   bindAdminAuth,
@@ -10,7 +12,7 @@ export {
   listActiveNotifications,
   listAdminUsers,
   listCheckTargets,
-  listConfigs,
+  listConnections,
   listGroups,
   listModels,
   listNotifications,
@@ -29,14 +31,17 @@ export {
   syncSnapshotIdentity,
 } from "./snapshots.ts";
 export {
+  batchDeleteConnections,
+  batchSetConnectionsEnabled,
+  batchUpdateConnections,
   deleteAdminUser,
-  deleteConfig,
+  deleteConnection,
   deleteGroup,
   deleteModel,
   deleteNotification,
   deleteTemplate,
   upsertAdminUser,
-  upsertConfig,
+  upsertConnection,
   upsertGroup,
   upsertModel,
   upsertNotification,

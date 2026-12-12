@@ -1,5 +1,6 @@
-import { GroupBoard, type BoardRow } from "@check-cx/board";
-import { listActiveNotifications, listGroupTimeline, listGroups, listOfficialStatuses } from "@check-cx/db";
+import { GroupBoard, type BoardRow } from "@/components/status/board";
+import { getRuntimeSettings, listActiveNotifications, listGroupTimeline, listGroups, listOfficialStatuses } from "@check-cx/db";
+import { readSite } from "@/lib/site";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,13 @@ export default async function GroupPage({
   const [{ groupName }, query] = await Promise.all([params, searchParams]);
   const decoded = decodeURIComponent(groupName);
   const group = decoded === "__ungrouped__" ? null : decoded;
-  const [rows, groups, notices, official] = await Promise.all([
+  const [rows, groups, notices, official, settings, site] = await Promise.all([
     listGroupTimeline(group),
     listGroups(),
     listActiveNotifications(),
     listOfficialStatuses(),
+    getRuntimeSettings(),
+    readSite(),
   ]);
   const info = groups.find((item) => item.groupName === decoded);
   if (rows.length === 0 && !info) notFound();
@@ -49,6 +52,8 @@ export default async function GroupPage({
       notices={notices.map((notice) => ({ id: notice.id, message: notice.message, level: notice.level }))}
       official={official}
       period={periodOf(query.trendPeriod)}
+      pollIntervalSeconds={settings.pollIntervalSeconds}
+      brand={site.brand}
     />
   );
 }

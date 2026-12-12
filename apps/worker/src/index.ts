@@ -85,7 +85,7 @@ async function round(): Promise<void> {
     await ensureMonthPartition("check_challenges", next);
 
     const targets = (await listCheckTargets()).filter((target) => !target.isMaintenance);
-    console.log(`[worker] 开始检查 ${targets.length} 条配置，并发 ${settings.concurrency}`);
+    console.log(`[worker] 开始检查 ${targets.length} 个模型，并发 ${settings.concurrency}`);
     const results = await runChecks(targets, settings.concurrency);
     const timelines = await readTimelines(results.map((result) => result.id));
     await insertHistory(
