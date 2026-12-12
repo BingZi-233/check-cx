@@ -62,7 +62,7 @@ export function SeismoStrip({ timeline }: { timeline: TimelinePoint[] }) {
   const showMessage = Boolean(newest && newest.message && isFailureStatus(newest.status));
 
   if (points.length === 0) {
-    return <p className="text-xs text-muted-foreground">还没有检查记录。</p>;
+    return <p className="text-xs text-muted-foreground">暂无检测记录，等待首次检测。</p>;
   }
 
   return (
@@ -87,7 +87,7 @@ export function SeismoStrip({ timeline }: { timeline: TimelinePoint[] }) {
               className="pointer-events-none absolute inset-x-0 z-[1] border-t border-dashed border-pen-red"
               style={{ top: percent(1 - DEGRADED_RATIO) }}
             />
-            <div className="grid h-full gap-0.5" style={{ gridTemplateColumns: "repeat(60, minmax(0, 1fr))" }}>
+            <div className="grid h-full gap-px sm:gap-0.5" style={{ gridTemplateColumns: "repeat(60, minmax(0, 1fr))" }}>
               {slots.map((point, index) => {
                 const newestBar = point != null && index === slots.length - 1;
                 if (!point) {

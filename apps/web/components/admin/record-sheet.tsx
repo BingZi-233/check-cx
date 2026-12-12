@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { cn } from "cn";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -90,7 +91,7 @@ export function RecordSheet({
         <form action="/api/admin" method="post" className="flex min-h-0 flex-1 flex-col">
           <input type="hidden" name="op" value={op} />
           {recordId ? <input type="hidden" name="id" value={recordId} /> : null}
-          <SheetHeader className="shrink-0 border-b">
+          <SheetHeader className="shrink-0 border-b pr-12">
             <SheetTitle>{title}</SheetTitle>
             <SheetDescription>{description}</SheetDescription>
           </SheetHeader>
@@ -123,7 +124,7 @@ export function RecordSheet({
                           <form action="/api/admin" method="post">
                             <input type="hidden" name="op" value={deleteOp} />
                             <input type="hidden" name="id" value={recordId} />
-                            <Button type="submit" variant="destructive">删除</Button>
+                            <SubmitButton variant="destructive">删除</SubmitButton>
                           </form>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -137,7 +138,7 @@ export function RecordSheet({
             <SheetClose asChild>
               <Button type="button" variant="outline">取消</Button>
             </SheetClose>
-            <Button type="submit">{submitLabel}</Button>
+            <SubmitButton>{submitLabel}</SubmitButton>
           </SheetFooter>
         </form>
       </SheetContent>

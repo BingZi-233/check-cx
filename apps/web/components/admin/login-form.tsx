@@ -62,7 +62,7 @@ export function LoginForm({ title, logoSrc }: { title: string; logoSrc: string |
           <div className="flex flex-col gap-2">
             <p className="login-kicker text-muted-foreground">管理后台</p>
             <h1 className="text-[2rem] font-semibold tracking-tight">登录</h1>
-            <p className="text-sm text-muted-foreground">使用已邀请的 GitHub 账号。</p>
+            <p className="text-sm text-muted-foreground">请使用邮箱已获邀请的 GitHub 账号登录。</p>
           </div>
           {error ? (
             <Alert variant="destructive">
@@ -94,7 +94,7 @@ export function LoginForm({ title, logoSrc }: { title: string; logoSrc: string |
                 })
                 .catch(() => {
                   setPending(false);
-                  setError("登录请求失败");
+                  setError("登录请求失败，请检查网络后重试。");
                 });
             }}
           >
@@ -103,9 +103,8 @@ export function LoginForm({ title, logoSrc }: { title: string; logoSrc: string |
             ) : (
               <HugeiconsIcon icon={GithubIcon} strokeWidth={2} data-icon="inline-start" />
             )}
-            使用 GitHub 登录
+            {pending ? "正在跳转至 GitHub…" : "使用 GitHub 登录"}
           </Button>
-          <p className="text-center text-xs text-muted-foreground">只有被邀请的邮箱可以登录。</p>
           <Link
             href="/"
             className="text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

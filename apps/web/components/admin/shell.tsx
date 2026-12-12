@@ -127,7 +127,7 @@ export function AdminShell({
         <Sidebar collapsible="icon">
           <SidebarHeader className="border-b border-sidebar-border">
             <div className="flex h-12 items-center gap-2 overflow-hidden px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-              <div className="shrink-0 group-data-[collapsible=icon]:w-5 group-data-[collapsible=icon]:overflow-hidden">
+              <div className="min-w-0 group-data-[collapsible=icon]:w-5 group-data-[collapsible=icon]:overflow-hidden">
                 <Wordmark title={brand.title} logoSrc={brand.logoSrc} />
               </div>
               <span className="font-mono text-[0.6875rem] tracking-[0.08em] text-muted-foreground uppercase group-data-[collapsible=icon]:hidden">
@@ -217,7 +217,7 @@ export function AdminShell({
           <header className="sticky top-0 z-20 flex min-h-12 items-center gap-2 border-b bg-background px-3">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
-            <div className="min-w-0 md:hidden">
+            <div className="flex min-w-0 md:hidden">
               <Wordmark title={brand.title} logoSrc={brand.logoSrc} href="/admin/configs" />
             </div>
             <Breadcrumb aria-label="管理导航" className="hidden min-w-0 md:block">

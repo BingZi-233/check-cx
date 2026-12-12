@@ -112,3 +112,26 @@ test("only http and https base URLs are allowed", async () => {
     /http 或 https/,
   );
 });
+
+test("falls back to /v1/models on 404 for gateway base URLs", async (t) => {
+  const urls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    urls.push(String(input));
+    if (String(input) === "https://api.minimax.cn/v1/models") {
+      return jsonResponse({ data: [{ id: "MiniMax-M2" }], has_more: false });
+    }
+    return new Response("404 page not found", { status: 404 });
+  });
+  const models = await listProviderModels({
+    type: "anthropic",
+    apiStyle: "native",
+    baseURL: "https://api.minimax.cn/anthropic",
+    apiKey: "minimax-secret-key",
+  });
+  assert.deepEqual(models, ["MiniMax-M2"]);
+  assert.deepEqual(urls, [
+    "https://api.minimax.cn/anthropic/models",
+    "https://api.minimax.cn/anthropic/v1/models",
+    "https://api.minimax.cn/v1/models",
+  ]);
+});

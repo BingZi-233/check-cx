@@ -24,6 +24,7 @@ import {
 import { jsonText, noticeLabel, roleLabel, siteLabel, splitTags } from "@/components/admin/meta";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -193,7 +194,7 @@ export function ModelList({
   const templateName = new Map(templates.map((template) => [template.id, template.name]));
   return (
     <Panel>
-      <Table className="table-fixed">
+      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
         <TableHeader>
           <TableRow>
             <TableHead className={cn(headClass, "w-28")}>类型</TableHead>
@@ -248,13 +249,13 @@ export function TemplateList({ templates, action }: { templates: TemplateRow[]; 
   }
   return (
     <Panel>
-      <Table className="table-fixed">
+      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
         <TableHeader>
           <TableRow>
             <TableHead className={headClass}>名称</TableHead>
             <TableHead className={cn(headClass, "w-28")}>类型</TableHead>
             <TableHead className={cn(headClass, "hidden w-28 md:table-cell")}>请求头</TableHead>
-            <TableHead className={cn(headClass, "hidden w-28 sm:table-cell")}>metadata</TableHead>
+            <TableHead className={cn(headClass, "hidden w-28 sm:table-cell")}>元数据</TableHead>
             <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
           </TableRow>
         </TableHeader>
@@ -311,7 +312,7 @@ export function GroupList({
   }
   return (
     <Panel>
-      <Table className="table-fixed">
+      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
         <TableHeader>
           <TableRow>
             <TableHead className={headClass}>分组名</TableHead>
@@ -380,7 +381,7 @@ export function NotificationList({ notices, action }: { notices: NoticeRow[]; ac
   }
   return (
     <Panel>
-      <Table className="table-fixed">
+      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
         <TableHeader>
           <TableRow>
             <TableHead className={cn(headClass, "w-24")}>级别</TableHead>
@@ -435,7 +436,7 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
   }
   return (
     <Panel>
-      <Table className="table-fixed">
+      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
         <TableHeader>
           <TableRow>
             <TableHead className={headClass}>邮箱</TableHead>
@@ -551,7 +552,7 @@ export function SettingsForm({ settings }: { settings: RuntimeSettings }) {
           </FieldGroup>
         </CardContent>
         <CardFooter className="justify-end border-t">
-          <Button type="submit">保存设置</Button>
+          <SubmitButton>保存设置</SubmitButton>
         </CardFooter>
       </form>
     </Card>

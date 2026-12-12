@@ -267,6 +267,20 @@ html.dark .login-ink {
   font-size: 0.75rem;
 }
 
+.period-switch [data-state="on"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+:is(.notice-copy, .recorder-target, [data-slot="alert-description"], [data-slot="alert-dialog-content"], [data-slot="sheet-header"], [data-slot="field-description"], [data-sonner-toast]) {
+  overflow-wrap: anywhere;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .status-mark {
   display: inline-block;
   width: 0.5rem;
@@ -515,6 +529,7 @@ a:focus-visible:not([data-slot="button"]) {
     width: 100%;
   }
 
+  .recorder-table colgroup,
   .recorder-table thead {
     display: none;
   }
@@ -525,7 +540,11 @@ a:focus-visible:not([data-slot="button"]) {
   }
 
   .recorder-table td {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
     width: 100%;
     padding: 0.2rem 0;
     white-space: normal;

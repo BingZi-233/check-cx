@@ -11,6 +11,7 @@ import {
   SITE_URL_MAX,
   type SiteFooterLink,
 } from "@check-cx/domain";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -180,14 +181,14 @@ function FooterLinksField({ links }: { links: SiteFooterLink[] }) {
       <FieldLegend>页脚链接</FieldLegend>
       <FieldDescription>显示在页面底部，在新标签页打开。</FieldDescription>
       <div className="flex flex-col gap-2">
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <div key={row.key} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto]">
             <Input
               name="footerLinkText"
               defaultValue={row.text}
               maxLength={SITE_LINK_TEXT_MAX}
               placeholder="文字"
-              aria-label="链接文字"
+              aria-label={`第 ${index + 1} 条链接文字`}
             />
             <Input
               name="footerLinkUrl"
@@ -195,7 +196,7 @@ function FooterLinksField({ links }: { links: SiteFooterLink[] }) {
               defaultValue={row.url}
               maxLength={SITE_URL_MAX}
               placeholder="https://"
-              aria-label="链接地址"
+              aria-label={`第 ${index + 1} 条链接地址`}
               spellCheck={false}
             />
             <Button
@@ -281,7 +282,7 @@ export function SiteForm({ site }: { site: SiteFormValues }) {
           </FieldGroup>
         </CardContent>
         <CardFooter className="justify-end border-t">
-          <Button type="submit">保存网站配置</Button>
+          <SubmitButton>保存网站配置</SubmitButton>
         </CardFooter>
       </form>
     </Card>

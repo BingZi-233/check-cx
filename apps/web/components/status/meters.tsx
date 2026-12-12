@@ -42,12 +42,12 @@ export function StatusLegend({ rows }: { rows: BoardRow[] }) {
 
 export function AvailabilityMeter({ value }: { value: number | null }) {
   if (value == null) {
-    return <span className="font-mono text-[0.8125rem] text-muted-foreground tabular-nums">—</span>;
+    return <span className="font-mono text-[0.8125rem] text-muted-foreground tabular-nums"><span className="sr-only">暂无数据</span><span aria-hidden>—</span></span>;
   }
   const tone = availabilityTone(value);
   return (
     <span className="inline-flex items-center gap-2">
-      <span className="relative h-1 w-14 bg-border" aria-hidden>
+      <span className="relative h-1 w-10 lg:w-14 bg-border" aria-hidden>
         <span
           className={cn("absolute inset-y-0 left-0", STATUS_SURFACE[tone])}
           style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
@@ -79,12 +79,12 @@ function passLabel(rate: number | null): string {
 
 export function IntelligenceMeter({ stat }: { stat: IntelligenceStat | null }) {
   if (!stat) {
-    return <span className="font-mono text-[0.8125rem] text-muted-foreground tabular-nums">—</span>;
+    return <span className="font-mono text-[0.8125rem] text-muted-foreground tabular-nums"><span className="sr-only">暂无数据</span><span aria-hidden>—</span></span>;
   }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" className="inline-flex cursor-pointer items-end gap-2 border-0 bg-transparent p-0 text-inherit">
+        <button type="button" className="inline-flex min-h-7 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-inherit">
           <span className="flex h-4 items-end gap-0.5" aria-hidden>
             {BANDS.map((key) => (
               <span key={key} className={cn("h-4 w-[3px]", passTone(stat[key]))} />

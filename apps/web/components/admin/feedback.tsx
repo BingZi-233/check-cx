@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 
 function savedText(saved: string): string {
   if (saved.startsWith("delete-") || saved === "batch-delete-connections") return "已删除";
-  if (saved === "batch-update-connections" || saved === "batch-set-enabled") return "已更新";
+  if (saved === "batch-update-connections" || saved === "batch-set-enabled") return "已批量更新连接";
   return "已保存";
 }
 
@@ -38,7 +38,7 @@ export function AdminFeedback({
     }
     sessionStorage.setItem("check-cx-admin-toast", JSON.stringify({ stamp, at: Date.now() }));
     sent.current = true;
-    if (error) toast.error(error);
+    if (error) toast.error("操作失败", { description: error, duration: 8000 });
     else if (saved) toast.success(savedText(saved));
     router.replace(keep ? `${pathname}?${keep}` : pathname, { scroll: false });
   }, [error, keep, pathname, router, saved]);

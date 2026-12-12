@@ -5,7 +5,7 @@ import { availabilityOf, rowDomId, statusOf } from "@/components/status/readout"
 import type { BoardRow, TrendPeriod } from "@/components/status/types";
 
 function CellLabel({ children }: { children: string }) {
-  return <span className="scale-label mb-1 block text-muted-foreground md:hidden">{children}</span>;
+  return <span className="scale-label block text-muted-foreground md:hidden">{children}</span>;
 }
 
 export function ModelTable({ rows, period }: { rows: BoardRow[]; period: TrendPeriod }) {
@@ -49,7 +49,7 @@ export function ModelTable({ rows, period }: { rows: BoardRow[]; period: TrendPe
               <TableCell className="whitespace-normal">
                 <StatusMark status={status} />
               </TableCell>
-              <TableCell className="whitespace-normal">
+              <TableCell className="max-md:flex-col max-md:items-start! whitespace-normal">
                 <span className="font-medium">{row.name}</span>
                 <span className="mt-0.5 block font-mono text-xs text-muted-foreground">{row.type}</span>
                 <span className="mt-0.5 block font-mono text-[0.8125rem] break-all text-muted-foreground md:hidden">{row.model}</span>

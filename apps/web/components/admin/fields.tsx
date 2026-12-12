@@ -355,7 +355,7 @@ export function ConnectionFields({
         connectionId: apiKey ? undefined : connectionId,
       });
       if (names.length === 0) {
-        setFetchError("没有拉到模型");
+        setFetchError("未获取到模型，请检查连接配置或手动添加。");
         return;
       }
       setFetched((current) => sortNames(new Set([...current, ...names])));
@@ -377,7 +377,7 @@ export function ConnectionFields({
   return (
     <div ref={rootRef} className="flex flex-col gap-6">
       {checkedNames.map((name) => (
-        <span key={name}>
+        <span hidden key={name}>
           <input type="hidden" name="models" value={name} />
           <input type="hidden" name="modelEnabled" value={enabled.get(name) === false ? "off" : "on"} />
         </span>
@@ -425,18 +425,20 @@ export function ConnectionFields({
           <Input
             id={`${idPrefix}-endpoint`}
             name="endpoint"
+            aria-describedby={`${idPrefix}-endpoint-help`}
             value={endpoint}
             required
             className="font-mono"
             onChange={(event) => setEndpoint(event.target.value)}
           />
-          <FieldDescription>填到版本路径，如 https://api.openai.com/v1，无需 /chat/completions。</FieldDescription>
+          <FieldDescription id={`${idPrefix}-endpoint-help`}>填到版本路径，如 https://api.openai.com/v1，无需 /chat/completions。</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor={`${idPrefix}-key`}>API key</FieldLabel>
           <Input
             id={`${idPrefix}-key`}
             name="apiKey"
+            aria-describedby={`${idPrefix}-key-help`}
             type="password"
             value={apiKey}
             autoComplete="new-password"
@@ -444,28 +446,29 @@ export function ConnectionFields({
             className="font-mono"
             onChange={(event) => setApiKey(event.target.value)}
           />
-          <FieldDescription>
+          <FieldDescription id={`${idPrefix}-key-help`}>
             {draft ? `当前 ${draft.maskedKey}，留空则不修改。编辑时可以不填 key 直接拉取模型。` : "新建时必填，只保存在服务器。"}
           </FieldDescription>
         </Field>
       </Cluster>
       <Cluster title="要检测的模型">
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => void pull()} disabled={fetching}>
+          <Button type="button" variant="outline" onClick={() => void pull()} disabled={fetching} aria-busy={fetching}>
             {fetching ? <Spinner data-icon="inline-start" /> : null}
-            拉取模型
+            {fetching ? "正在拉取…" : "拉取模型"}
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => selectVisible("all")}>全选</Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => selectVisible("invert")}>反选</Button>
+          <Button type="button" variant="outline" disabled={!visible.length || fetching} onClick={() => selectVisible("all")}>全选</Button>
+          <Button type="button" variant="outline" disabled={!visible.length || fetching} onClick={() => selectVisible("invert")}>反选</Button>
         </div>
         {fetchError ? (
           <Alert variant="destructive">
             <AlertDescription>{fetchError}</AlertDescription>
           </Alert>
         ) : null}
-        <Input value={query} placeholder="搜索模型" onChange={(event) => setQuery(event.target.value)} />
+        <Input aria-label="搜索未选模型" value={query} placeholder="搜索未选模型" onChange={(event) => setQuery(event.target.value)} />
         <div className="flex gap-2">
           <Input
+            aria-label="手动输入模型名"
             value={manual}
             placeholder="手动输入模型名"
             className="font-mono"
@@ -477,8 +480,9 @@ export function ConnectionFields({
               }
             }}
           />
-          <Button type="button" variant="outline" onClick={addManual}>添加</Button>
+          <Button type="button" variant="outline" disabled={!manual.trim()} onClick={addManual}>添加</Button>
         </div>
+        <p role="status" className="text-xs text-muted-foreground">已选 {checkedNames.length} 个，当前显示 {visible.length} 个。全选和反选仅作用于当前列表。</p>
         <div className="max-h-72 overflow-y-auto rounded-md border">
           {visible.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
@@ -487,9 +491,9 @@ export function ConnectionFields({
           ) : visible.map((name) => {
             const on = checked.has(name);
             return (
-              <div key={name} className="flex items-center gap-2 border-b px-3 py-2 last:border-b-0">
-                <Checkbox checked={on} onCheckedChange={(value) => toggle(name, value === true)} aria-label={name} />
-                <span className="min-w-0 flex-1 truncate font-mono text-xs">{name}</span>
+              <div key={name} className="flex items-center gap-2 border-b px-3 py-2 last:border-b-0 focus-within:bg-muted hover:bg-muted">
+                <Checkbox id={`${idPrefix}-model-${encodeURIComponent(name)}`} checked={on} onCheckedChange={(value) => toggle(name, value === true)} aria-label={name} />
+                <label htmlFor={`${idPrefix}-model-${encodeURIComponent(name)}`} className="min-w-0 flex-1 cursor-pointer font-mono text-xs wrap-anywhere">{name}</label>
                 {on ? (
                   <Switch
                     checked={enabled.get(name) !== false}
@@ -502,7 +506,7 @@ export function ConnectionFields({
           })}
         </div>
         <FieldDescription>
-          已选 {checkedNames.length} 个。已选模型始终显示，不在拉取结果里的也会保留。取消勾选并保存会删除该模型的历史记录。右侧开关只停用这一个模型。
+          已选模型始终显示。仅需暂停检测时，请关闭右侧开关。取消勾选并保存将删除模型及其检测历史。
         </FieldDescription>
       </Cluster>
       <Cluster title="状态">
@@ -525,11 +529,11 @@ export function ConnectionFields({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>保存会删除检测历史</AlertDialogTitle>
-            <AlertDialogDescription>{warnings?.join("")}</AlertDialogDescription>
+            <AlertDialogDescription className="max-h-[45svh] overflow-y-auto" tabIndex={0}>{warnings?.join("")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>返回修改</AlertDialogCancel>
-            <Button type="button" variant="destructive" onClick={confirmSave}>仍然保存</Button>
+            <Button type="button" variant="destructive" onClick={confirmSave}>确认删除并保存</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

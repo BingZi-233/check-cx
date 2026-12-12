@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -100,43 +101,43 @@ export function ConnectionWorkbench({
       ) : (
         <Card className="gap-0 py-0">
           {ids.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-              <span className="font-mono text-xs text-muted-foreground">已选 {ids.length}</span>
+            <div role="group" aria-label="批量操作" className="flex flex-wrap items-center gap-2 border-b bg-muted/50 px-3 py-2">
+              <span role="status" className="mr-auto text-xs tabular-nums">已选 {ids.length} 条</span>
               <Button type="button" variant="outline" size="sm" onClick={() => { setEditKey((key) => key + 1); setEditOpen(true); }}>编辑</Button>
               <form action="/api/admin" method="post">
                 <input type="hidden" name="op" value="batch-set-enabled" />
                 <input type="hidden" name="enabled" value="on" />
                 <HiddenIds ids={ids} />
-                <Button type="submit" variant="outline" size="sm">启用</Button>
+                <SubmitButton variant="outline" size="sm">启用</SubmitButton>
               </form>
               <form action="/api/admin" method="post">
                 <input type="hidden" name="op" value="batch-set-enabled" />
                 <input type="hidden" name="enabled" value="off" />
                 <HiddenIds ids={ids} />
-                <Button type="submit" variant="outline" size="sm">停用</Button>
+                <SubmitButton variant="outline" size="sm">停用</SubmitButton>
               </form>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button type="button" variant="outline" size="sm">删除</Button>
+                  <Button type="button" variant="destructive" size="sm">删除</Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>删除选中的 {ids.length} 条连接？</AlertDialogTitle>
-                    <AlertDialogDescription>删除后，这些连接下的模型和检查记录都会去掉。</AlertDialogDescription>
+                    <AlertDialogDescription>删除后，这些连接下的模型和检查记录都将被永久删除。</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>取消</AlertDialogCancel>
                     <form action="/api/admin" method="post">
                       <input type="hidden" name="op" value="batch-delete-connections" />
                       <HiddenIds ids={ids} />
-                      <Button type="submit" variant="destructive">删除</Button>
+                      <SubmitButton variant="destructive">删除</SubmitButton>
                     </form>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             </div>
           ) : null}
-          <Table className="table-fixed">
+          <Table className="min-w-72 table-fixed sm:min-w-[30rem] md:min-w-[44rem] lg:min-w-[54rem]">
             <TableHeader>
               <TableRow>
                 <TableHead className="h-8 w-10 px-3">
@@ -200,7 +201,7 @@ export function ConnectionWorkbench({
                     </TableCell>
                     <TableCell className={cn(cellClass, "text-right")}>
                       <RecordSheet
-                        trigger={<Button type="button" variant="ghost" size="sm">编辑</Button>}
+                        trigger={<Button aria-label={`编辑连接 ${row.name}`} type="button" variant="ghost" size="sm">编辑</Button>}
                         title={row.name}
                         description="勾选要检测的模型。取消勾选会删除该模型的历史。"
                         op="save-connection"
@@ -208,7 +209,7 @@ export function ConnectionWorkbench({
                         wide
                         deleteOp="delete-connection"
                         deleteTitle={`删除「${row.name}」？`}
-                        deleteDescription="删除后，这条连接下的模型和检查记录都会去掉。"
+                        deleteDescription="删除后，这条连接下的模型和检查记录都将被永久删除。"
                       >
                         <ConnectionFields
                           idPrefix={`connection-${row.id}`}
@@ -296,7 +297,7 @@ function BatchEditSheet({
             <SheetClose asChild>
               <Button type="button" variant="outline">取消</Button>
             </SheetClose>
-            <Button type="submit" disabled={ids.length === 0}>保存</Button>
+            <SubmitButton disabled={ids.length === 0}>保存</SubmitButton>
           </SheetFooter>
         </form>
       </SheetContent>

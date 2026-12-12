@@ -15,13 +15,13 @@ export function SiteFooter({
     <footer className="mt-auto border-t border-border">
       <div
         className={cn(
-          "flex w-full flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-baseline sm:justify-between",
+          "flex w-full flex-col gap-3 wrap-anywhere px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-baseline sm:justify-between",
           className,
         )}
       >
         {text ? <p className="max-w-prose">{text}</p> : <span />}
         {links.length > 0 ? (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          <ul className="flex flex-wrap gap-x-4 gap-y-2">
             {links.map((link) => (
               <li key={`${link.text}\0${link.url}`}>
                 <a

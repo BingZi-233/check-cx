@@ -79,7 +79,7 @@ function TopBar({
   const latest = latestCheckedAt(rows);
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4">
+      <div className="mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:gap-x-3">
         <Wordmark title={brand.title} logoSrc={brand.logoSrc} />
         <p className="inline-flex min-w-0 items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
           <LiveDot />
@@ -116,7 +116,7 @@ function Frame({
     <LiveRefresh>
       <div className="flex min-h-svh flex-col">
         <TopBar rows={rows} period={period} pollIntervalSeconds={pollIntervalSeconds} brand={brand} />
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8">{children}</main>
+        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-5 wrap-anywhere sm:gap-8 sm:py-8">{children}</main>
         <SiteFooter text={brand.footerText} links={brand.footerLinks} className="mx-auto max-w-6xl" />
       </div>
     </LiveRefresh>
@@ -148,8 +148,8 @@ function AnsweringTitle({ rows }: { rows: BoardRow[] }) {
   if (summary.total === 0) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="hero-title">还没有模型在检测。</h1>
-        <p className="max-w-prose text-muted-foreground">添加连接后，每个模型的应答会记在这里。</p>
+        <h1 className="hero-title">暂无检测中的模型</h1>
+        <p className="max-w-prose text-muted-foreground">添加连接并启用模型后，这里将显示检测结果。</p>
       </div>
     );
   }
@@ -242,7 +242,7 @@ function Tags({ tags }: { tags: string }) {
   return (
     <span className="inline-flex flex-wrap gap-1">
       {items.map((tag) => (
-        <Badge key={tag} variant="outline" className="h-[22px] px-2 text-[0.75rem]">
+        <Badge key={tag} variant="outline" className="h-auto min-h-[22px] max-w-full px-2 whitespace-normal text-[0.75rem]">
           {tag}
         </Badge>
       ))}
@@ -419,8 +419,8 @@ function RecordList({ rows, period }: { rows: BoardRow[]; period: TrendPeriod })
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <AvailabilityMeter value={availabilityOf(row, period)} />
-                <IntelligenceMeter stat={row.intelligence} />
+                <span className="inline-flex items-center gap-2"><span className="scale-label text-muted-foreground">可用性</span><AvailabilityMeter value={availabilityOf(row, period)} /></span>
+                <span className="inline-flex items-center gap-2"><span className="scale-label text-muted-foreground">智力分</span><IntelligenceMeter stat={row.intelligence} /></span>
                 <LatencyMeter ms={row.latest?.latencyMs ?? null} status={status} />
               </div>
             </div>

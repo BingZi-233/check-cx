@@ -23,7 +23,7 @@ export async function listProviderModels(input: {
   const apiKey = input.apiKey.trim();
   if (!apiKey) throw new Error("缺少 API key");
   try {
-    const ids = await collect(input.type, input.apiStyle, base, apiKey, input.requestHeaders ?? null);
+    const ids = await collectWithFallback(input.type, input.apiStyle, base, apiKey, input.requestHeaders ?? null);
     return [...new Set(ids)].sort((left, right) => left.localeCompare(right));
   } catch (error) {
     if (error instanceof Error && (error.message === "拉取模型超时" || error.message === "模型列表格式无效" || error.message === "模型列表超过分页上限")) {
@@ -31,6 +31,40 @@ export async function listProviderModels(input: {
     }
     throw new Error(sanitize(error instanceof Error ? error.message : "拉取模型失败", apiKey));
   }
+}
+
+class NotFoundError extends Error {}
+
+// 兼容网关常把模型列表放在别处（如 MiniMax：Base URL 为 /anthropic，列表在 /v1/models）。
+// 按顺序尝试：Base URL 本身 → Base URL 补 /v1 → 域名根 /v1，仅在 404 时换下一个。
+function listingBases(base: URL): URL[] {
+  const path = base.pathname.replace(/\/+$/, "");
+  const candidates = [path];
+  if (!/\/v\d+\w*$/.test(path)) candidates.push(`${path}/v1`);
+  candidates.push("/v1");
+  return [...new Set(candidates)].map((candidate) => {
+    const url = new URL(base.href);
+    url.pathname = candidate || "/";
+    return url;
+  });
+}
+
+async function collectWithFallback(
+  type: ProviderType,
+  apiStyle: ApiStyle,
+  base: URL,
+  apiKey: string,
+  extra: Record<string, string> | null,
+): Promise<string[]> {
+  const bases = listingBases(base);
+  for (const [index, candidate] of bases.entries()) {
+    try {
+      return await collect(type, apiStyle, candidate, apiKey, extra);
+    } catch (error) {
+      if (!(error instanceof NotFoundError) || index === bases.length - 1) throw error;
+    }
+  }
+  throw new Error("拉取模型失败");
 }
 
 function pageUrl(base: URL, params: Record<string, string>): string {
@@ -51,6 +85,8 @@ function authHeaders(kind: "bearer" | "anthropic" | "google", apiKey: string, ex
   if (kind === "bearer") headers.set("authorization", `Bearer ${apiKey}`);
   if (kind === "anthropic") {
     headers.set("x-api-key", apiKey);
+    // Anthropic 兼容网关（如 MiniMax）的 /models 只认 Authorization；官方接口同时带两者也接受。
+    headers.set("authorization", `Bearer ${apiKey}`);
     headers.set("anthropic-version", "2023-06-01");
   }
   if (kind === "google") headers.set("x-goog-api-key", apiKey);
@@ -72,6 +108,7 @@ async function requestJson(url: string, headers: Headers, apiKey: string): Promi
     throw new Error(sanitize(error instanceof Error ? error.message : "拉取模型失败", apiKey));
   }
   const body = await response.text();
+  if (response.status === 404) throw new NotFoundError(sanitize(`拉取模型失败 (404) ${body}`, apiKey));
   if (!response.ok) throw new Error(sanitize(`拉取模型失败 (${response.status}) ${body}`, apiKey));
   try {
     return JSON.parse(body) as unknown;
