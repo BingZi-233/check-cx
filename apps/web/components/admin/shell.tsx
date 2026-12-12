@@ -216,7 +216,7 @@ export function AdminShell({
         <SidebarInset className="min-w-0 bg-transparent">
           <header className="sticky top-0 z-20 flex min-h-12 items-center gap-2 border-b bg-background px-3">
             <SidebarTrigger />
-            <Separator orientation="vertical" className="h-4" />
+            <Separator orientation="vertical" className="h-4 data-vertical:self-center" />
             <div className="flex min-w-0 md:hidden">
               <Wordmark title={brand.title} logoSrc={brand.logoSrc} href="/admin/configs" />
             </div>
