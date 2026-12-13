@@ -1,0 +1,15 @@
+{
+  "name": "@check-cx/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@check-cx/domain": "workspace:*",
+    "drizzle-orm": "^0.44.6",
+    "postgres": "^3.4.7",
+    "tsx": "^4.20.5"
+  }
+}
