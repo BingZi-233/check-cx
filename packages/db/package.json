@@ -6,9 +6,6 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "migrate:supabase": "tsx src/migrate-from-supabase.ts"
-  },
   "dependencies": {
     "@check-cx/domain": "workspace:*",
     "drizzle-orm": "^0.44.6",

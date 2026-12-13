@@ -34,7 +34,7 @@
 
 1. 在 `createModel` 中新增 `case`，返回 AI SDK 模型实例。
 2. 选择合适的 Provider SDK（如 `@ai-sdk/openai-compatible`）。
-3. 如需自定义请求头与请求体参数，放到 `check_request_templates`，再由 `check_models.template_id` 绑定。
+3. 如需自定义请求头与请求体参数，放到 `check_request_templates`，再由 `check_configs.template_id` 绑定到连接上的某个模型。
 
 示例结构（仅示意）：
 
@@ -72,11 +72,9 @@ INSERT INTO check_request_templates (name, type)
 VALUES ('myvendor-default', 'myvendor')
 ON CONFLICT (name) DO NOTHING;
 
--- 2) 注册模型
-INSERT INTO check_models (type, model, template_id)
-SELECT 'myvendor', 'my-model', id
-FROM check_request_templates
-WHERE name = 'myvendor-default'
+-- 2) 注册模型。模板不挂在模型上，而挂在下面的 check_configs.template_id。
+INSERT INTO check_models (type, model)
+VALUES ('myvendor', 'my-model')
 ON CONFLICT (type, model) DO NOTHING;
 
 -- 3) 绑定到配置实例
@@ -92,7 +90,7 @@ WHERE type = 'myvendor'
   AND model = 'my-model';
 ```
 
-如果同一模型需要统一默认参数，请更新 `check_request_templates.request_header` / `check_request_templates.metadata`，再把模板绑定到 `check_models.template_id`。
+如果某个连接上的模型需要默认参数，请更新 `check_request_templates.request_header` / `check_request_templates.metadata`，再把模板绑定到该连接模型的 `check_configs.template_id`。
 
 ## 5. 验证清单
 

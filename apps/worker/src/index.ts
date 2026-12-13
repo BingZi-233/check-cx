@@ -9,8 +9,6 @@ import {
   listBoardSnapshots,
   listCheckTargets,
   loadAvailabilityCounts,
-  loadIntelligenceBuckets,
-  migrate,
   readTimelines,
   saveAggregateMetrics,
   saveOfficialStatus,
@@ -19,7 +17,6 @@ import {
 import {
   availabilityPct,
   emptyAvailability,
-  intelligenceFromBuckets,
   pushTimeline,
   statisticsFromTimeline,
   type TimelinePoint,
@@ -46,23 +43,15 @@ function availabilityFrom(counts?: {
 }
 
 async function refreshAggregates(): Promise<void> {
-  const [snapshots, counts, buckets] = await Promise.all([
+  const [snapshots, counts] = await Promise.all([
     listBoardSnapshots(),
     loadAvailabilityCounts(),
-    loadIntelligenceBuckets(),
   ]);
   const countById = new Map(counts.map((row) => [row.configId, row]));
-  const bucketById = new Map<string, Array<{ difficulty: number; samples: number; passed: number }>>();
-  for (const bucket of buckets) {
-    const list = bucketById.get(bucket.configId) ?? [];
-    list.push(bucket);
-    bucketById.set(bucket.configId, list);
-  }
   await saveAggregateMetrics(
     snapshots.map((snapshot) => ({
       configId: snapshot.configId,
       availability: availabilityFrom(countById.get(snapshot.configId)),
-      intelligence: intelligenceFromBuckets(bucketById.get(snapshot.configId) ?? []),
     })),
   );
 }
@@ -103,9 +92,8 @@ async function round(): Promise<void> {
     await insertChallenges(
       results.flatMap((result) =>
         result.challenge
-          ? [{
+            ? [{
               configId: result.id,
-              difficulty: result.challenge.difficulty,
               category: result.challenge.category,
               expectedAnswer: result.challenge.expectedAnswer,
               responseExcerpt: result.challenge.responseExcerpt,
@@ -132,6 +120,7 @@ async function round(): Promise<void> {
           type: result.type,
           model: result.model,
           groupName: result.groupName,
+          subgroup: result.subgroup,
           endpoint: result.endpoint,
           latest: point,
           timeline,
@@ -169,6 +158,5 @@ async function loop(): Promise<void> {
   }, wait);
 }
 
-await migrate();
 console.log("[worker] 数据库已就绪");
 await loop();

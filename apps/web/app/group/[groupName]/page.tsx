@@ -17,8 +17,9 @@ export default async function GroupPage({
   searchParams: Promise<{ trendPeriod?: string }>;
 }) {
   const [{ groupName }, query] = await Promise.all([params, searchParams]);
-  const decoded = decodeURIComponent(groupName);
-  const group = decoded === "__ungrouped__" ? null : decoded;
+  const decoded = groupName.trim();
+  if (!decoded) notFound();
+  const group = decoded === "__ungrouped__" ? null : decoded.replace(/^~(?=~|__ungrouped__$|\.{1,2}$)/, "");
   const [rows, groups, notices, official, settings, site] = await Promise.all([
     listGroupTimeline(group),
     listGroups(),
@@ -27,20 +28,19 @@ export default async function GroupPage({
     getRuntimeSettings(),
     readSite(),
   ]);
-  const info = groups.find((item) => item.groupName === decoded);
-  if (rows.length === 0 && !info) notFound();
+  const info = groups.find((item) => item.groupName.trim() === group);
   const boardRows: BoardRow[] = rows.map((row) => ({
     configId: row.configId,
     name: row.name,
     type: row.type,
     model: row.model,
     groupName: row.groupName,
+    subgroup: row.subgroup,
     endpoint: row.endpoint,
     isMaintenance: row.isMaintenance,
     latest: row.latest,
     statistics: row.statistics,
     availability: row.availability,
-    intelligence: row.intelligence,
     timeline: row.timeline,
   }));
   return (

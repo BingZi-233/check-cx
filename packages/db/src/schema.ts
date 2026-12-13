@@ -14,7 +14,6 @@ import {
 } from "drizzle-orm/pg-core";
 import type {
   AvailabilityStat,
-  IntelligenceStat,
   ProviderStatistics,
   SiteFooterLink,
   TimelinePoint,
@@ -48,7 +47,6 @@ export const checkModels = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     type: text("type").notNull(),
     model: text("model").notNull(),
-    templateId: uuid("template_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -65,6 +63,7 @@ export const checkConnections = pgTable("check_connections", {
   enabled: boolean("enabled").notNull().default(true),
   isMaintenance: boolean("is_maintenance").notNull().default(false),
   groupName: text("group_name"),
+  subgroup: text("subgroup"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -75,6 +74,7 @@ export const checkConfigs = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     connectionId: uuid("connection_id").notNull(),
     modelId: uuid("model_id").notNull(),
+    templateId: uuid("template_id"),
     enabled: boolean("enabled").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -95,7 +95,6 @@ export const checkHistory = pgTable("check_history", {
 export const checkChallenges = pgTable("check_challenges", {
   id: bigint("id", { mode: "number" }).generatedByDefaultAsIdentity(),
   configId: uuid("config_id").notNull(),
-  difficulty: smallint("difficulty").notNull(),
   category: text("category").notNull(),
   expectedAnswer: text("expected_answer").notNull(),
   responseExcerpt: text("response_excerpt"),
@@ -177,6 +176,7 @@ export const checkSnapshots = pgTable("check_snapshots", {
   type: text("type").notNull(),
   model: text("model").notNull(),
   groupName: text("group_name"),
+  subgroup: text("subgroup"),
   endpoint: text("endpoint").notNull(),
   enabled: boolean("enabled").notNull(),
   isMaintenance: boolean("is_maintenance").notNull(),
@@ -184,7 +184,6 @@ export const checkSnapshots = pgTable("check_snapshots", {
   timeline: jsonb("timeline").$type<TimelinePoint[]>().notNull(),
   statistics: jsonb("statistics").$type<ProviderStatistics>().notNull(),
   availability: jsonb("availability").$type<AvailabilityStat[]>().notNull(),
-  intelligence: jsonb("intelligence").$type<IntelligenceStat | null>(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

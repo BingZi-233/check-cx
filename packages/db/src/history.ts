@@ -13,7 +13,6 @@ export interface HistoryInsert {
 
 export interface ChallengeInsert {
   configId: string;
-  difficulty: number;
   category: string;
   expectedAnswer: string;
   responseExcerpt: string | null;
@@ -76,25 +75,5 @@ export async function loadAvailabilityCounts(): Promise<AvailabilityCount[]> {
     FROM check_history
     WHERE checked_at > now() - interval '30 days'
     GROUP BY config_id
-  `;
-}
-
-export interface IntelligenceBucket {
-  configId: string;
-  difficulty: number;
-  samples: number;
-  passed: number;
-}
-
-export async function loadIntelligenceBuckets(): Promise<IntelligenceBucket[]> {
-  return getSql()<IntelligenceBucket[]>`
-    SELECT
-      config_id AS "configId",
-      difficulty::int AS difficulty,
-      COUNT(*)::int AS samples,
-      COUNT(*) FILTER (WHERE passed)::int AS passed
-    FROM check_challenges
-    WHERE checked_at > now() - interval '30 days'
-    GROUP BY config_id, difficulty
   `;
 }

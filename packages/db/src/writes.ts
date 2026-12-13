@@ -1,5 +1,14 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { isApiStyleFor, isProviderType, normalizeBaseURL, typesMatch, type ApiStyle, type ProviderType, type Role } from "@check-cx/domain";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import {
+  isApiStyleFor,
+  isProviderType,
+  normalizeBaseURL,
+  typesMatch,
+  type ApiStyle,
+  type ProviderType,
+  type Role,
+  type TemplateBundleItem,
+} from "@check-cx/domain";
 import { getDb } from "./client.ts";
 import { bumpRevision } from "./revision.ts";
 import {
@@ -55,44 +64,201 @@ export async function deleteTemplate(id: string): Promise<void> {
   await touch();
 }
 
-export async function upsertModel(input: {
-  id?: string;
-  type: string;
-  model: string;
-  templateId: string | null;
-}): Promise<void> {
-  if (!isProviderType(input.type)) throw new Error("提供商类型无效");
-  if (input.templateId) {
-    const templates = await getDb()
-      .select()
-      .from(checkRequestTemplates)
-      .where(eq(checkRequestTemplates.id, input.templateId))
-      .limit(1);
-    const template = templates[0];
-    if (!template || !typesMatch(input.type, input.type, template.type)) {
-      throw new Error("模板类型必须与模型类型一致");
-    }
+function catalogSlug(metadata: Record<string, unknown> | null): string {
+  if (!metadata || typeof metadata.model !== "string") return "";
+  return metadata.model.trim();
+}
+
+function mergeCatalogMetadata(
+  current: Record<string, unknown> | null,
+  incoming: Record<string, unknown>,
+): Record<string, unknown> {
+  const metadata = { ...(current ?? {}), ...incoming };
+  const currentReasoning = current?.reasoning;
+  const incomingReasoning = incoming.reasoning;
+  if (!Object.hasOwn(incoming, "reasoning")) {
+    delete metadata.reasoning;
+  } else if (isRecord(currentReasoning) && isRecord(incomingReasoning)) {
+    metadata.reasoning = { ...currentReasoning, ...incomingReasoning };
   }
+  return metadata;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+type TemplateWriter = Pick<ReturnType<typeof getDb>, "select" | "update">;
+
+async function attachTemplate(
+  db: TemplateWriter,
+  templateId: string,
+  type: string,
+  modelNames: string[],
+  now: Date,
+): Promise<void> {
+  const names = [...new Set(modelNames.map((name) => name.trim()).filter(Boolean))];
+  if (names.length === 0) return;
+  const models = await db
+    .select({ id: checkModels.id })
+    .from(checkModels)
+    .where(and(eq(checkModels.type, type), inArray(checkModels.model, names)));
+  const modelIds = models.map((row) => row.id);
+  if (modelIds.length === 0) return;
+  await db
+    .update(checkConfigs)
+    .set({ templateId, updatedAt: now })
+    .where(
+      and(
+        inArray(checkConfigs.modelId, modelIds),
+        or(isNull(checkConfigs.templateId), eq(checkConfigs.templateId, templateId)),
+      ),
+    );
+}
+
+function bundleModelNames(row: TemplateBundleItem): string[] {
+  if (row.models !== undefined) return row.models;
+  const slug = catalogSlug(row.metadata);
+  return slug ? [slug] : [];
+}
+
+export async function importCatalogTemplates(
+  rows: Array<{ name: string; model: string; metadata: Record<string, unknown> }>,
+): Promise<void> {
+  if (rows.length === 0) throw new Error("文件里没有可导入的模型");
   const now = new Date();
-  if (input.id) {
-    await getDb()
-      .update(checkModels)
-      .set({ type: input.type, model: input.model, templateId: input.templateId, updatedAt: now })
-      .where(eq(checkModels.id, input.id));
-  } else {
-    await getDb().insert(checkModels).values({
-      type: input.type,
-      model: input.model,
-      templateId: input.templateId,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
+  await getDb().transaction(async (tx) => {
+    const templates = await tx.select().from(checkRequestTemplates);
+    const templateBySlug = new Map<string, (typeof templates)[number]>();
+    for (const template of templates) {
+      const slug = catalogSlug(template.metadata);
+      if (slug) templateBySlug.set(slug, template);
+    }
+    for (const row of rows) {
+      const current = templateBySlug.get(row.model);
+      let templateId = current?.id;
+      if (templateId) {
+        await tx
+          .update(checkRequestTemplates)
+          .set({ name: row.name, type: "openai", metadata: mergeCatalogMetadata(current?.metadata ?? null, row.metadata), updatedAt: now })
+          .where(eq(checkRequestTemplates.id, templateId));
+      } else {
+        const inserted = await tx
+          .insert(checkRequestTemplates)
+          .values({
+            name: row.name,
+            type: "openai",
+            requestHeader: null,
+            metadata: row.metadata,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({ id: checkRequestTemplates.id });
+        templateId = inserted[0]?.id;
+        if (!templateId) throw new Error("创建模板失败");
+        templateBySlug.set(row.model, {
+          id: templateId,
+          name: row.name,
+          type: "openai",
+          requestHeader: null,
+          metadata: row.metadata,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      await attachTemplate(tx, templateId, "openai", [row.model], now);
+    }
+  });
   await touch();
 }
 
-export async function deleteModel(id: string): Promise<void> {
-  await getDb().delete(checkModels).where(eq(checkModels.id, id));
+export async function importTemplateBundle(rows: TemplateBundleItem[]): Promise<void> {
+  if (rows.length === 0) throw new Error("文件里没有模板");
+  for (const row of rows) {
+    if (!isProviderType(row.type)) throw new Error("提供商类型无效");
+  }
+  const now = new Date();
+  await getDb().transaction(async (tx) => {
+    const templates = await tx.select().from(checkRequestTemplates);
+    type TemplateRow = (typeof templates)[number];
+    const byId = new Map<string, TemplateRow>();
+    const bySlug = new Map<string, TemplateRow>();
+    const byName = new Map<string, TemplateRow>();
+    const remember = (template: TemplateRow) => {
+      byId.set(template.id, template);
+      const slug = catalogSlug(template.metadata);
+      if (slug) bySlug.set(`${template.type}\0${slug}`, template);
+      byName.set(`${template.type}\0${template.name}`, template);
+    };
+    const forget = (template: TemplateRow) => {
+      const slug = catalogSlug(template.metadata);
+      const slugKey = slug ? `${template.type}\0${slug}` : "";
+      if (slugKey && bySlug.get(slugKey)?.id === template.id) bySlug.delete(slugKey);
+      const nameKey = `${template.type}\0${template.name}`;
+      if (byName.get(nameKey)?.id === template.id) byName.delete(nameKey);
+    };
+    for (const template of templates) remember(template);
+    const claimed = new Set<string>();
+
+    for (const row of rows) {
+      const slug = catalogSlug(row.metadata);
+      const current =
+        (row.id ? byId.get(row.id) : undefined) ??
+        (slug ? bySlug.get(`${row.type}\0${slug}`) : undefined) ??
+        byName.get(`${row.type}\0${row.name}`);
+      if (current && claimed.has(current.id)) throw new Error("模板包里有重复的模板");
+
+      let templateId = current?.id;
+      if (current && templateId) {
+        forget(current);
+        await tx
+          .update(checkRequestTemplates)
+          .set({
+            name: row.name,
+            type: row.type,
+            requestHeader: row.requestHeader,
+            metadata: row.metadata,
+            updatedAt: now,
+          })
+          .where(eq(checkRequestTemplates.id, templateId));
+        remember({
+          ...current,
+          name: row.name,
+          type: row.type,
+          requestHeader: row.requestHeader,
+          metadata: row.metadata,
+          updatedAt: now,
+        });
+        claimed.add(templateId);
+      } else {
+        const inserted = await tx
+          .insert(checkRequestTemplates)
+          .values({
+            name: row.name,
+            type: row.type,
+            requestHeader: row.requestHeader,
+            metadata: row.metadata,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({ id: checkRequestTemplates.id });
+        templateId = inserted[0]?.id;
+        if (!templateId) throw new Error("创建模板失败");
+        remember({
+          id: templateId,
+          name: row.name,
+          type: row.type,
+          requestHeader: row.requestHeader,
+          metadata: row.metadata,
+          createdAt: now,
+          updatedAt: now,
+        });
+        claimed.add(templateId);
+      }
+
+      await attachTemplate(tx, templateId, row.type, bundleModelNames(row), now);
+    }
+  });
   await touch();
 }
 
@@ -110,7 +276,7 @@ async function ensureModel(db: QueryDb, type: ProviderType, model: string): Prom
   const now = new Date();
   const inserted = await db
     .insert(checkModels)
-    .values({ type, model: name, templateId: null, createdAt: now, updatedAt: now })
+    .values({ type, model: name, createdAt: now, updatedAt: now })
     .onConflictDoNothing({ target: [checkModels.type, checkModels.model] })
     .returning({ id: checkModels.id });
   if (inserted[0]?.id) return inserted[0].id;
@@ -128,7 +294,7 @@ function requireStyle(type: ProviderType, style: string): ApiStyle {
   return style;
 }
 
-export type ConnectionModelInput = { name: string; enabled: boolean };
+export type ConnectionModelInput = { name: string; enabled: boolean; templateId: string | null };
 
 function selectedModels(models: ConnectionModelInput[]): ConnectionModelInput[] {
   const seen = new Set<string>();
@@ -137,7 +303,7 @@ function selectedModels(models: ConnectionModelInput[]): ConnectionModelInput[] 
     const name = item.name.trim();
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    result.push({ name, enabled: item.enabled });
+    result.push({ name, enabled: item.enabled, templateId: item.templateId });
   }
   if (result.length === 0) throw new Error("请至少选择一个模型");
   return result;
@@ -166,6 +332,7 @@ export async function upsertConnection(input: {
   enabled: boolean;
   isMaintenance: boolean;
   groupName: string | null;
+  subgroup: string | null;
   models: ConnectionModelInput[];
 }): Promise<string> {
   const name = input.name.trim();
@@ -174,12 +341,31 @@ export async function upsertConnection(input: {
   const endpoint = normalizeBaseURL(input.type, input.endpoint, apiStyle);
   const models = selectedModels(input.models);
   const groupName = input.groupName?.trim() || null;
+  const subgroup = input.subgroup?.trim() || null;
   const apiKey = input.apiKey.trim();
   if (!input.id && !apiKey) throw new Error("新建连接需要 API key");
   const id = await getDb().transaction(async (tx) => {
+    const templateIds = [...new Set(models.flatMap((model) => (model.templateId ? [model.templateId] : [])))];
+    if (templateIds.length > 0) {
+      const found = await tx
+        .select({ id: checkRequestTemplates.id, type: checkRequestTemplates.type })
+        .from(checkRequestTemplates)
+        .where(inArray(checkRequestTemplates.id, templateIds));
+      const templateType = new Map(found.map((row) => [row.id, row.type]));
+      for (const templateId of templateIds) {
+        const foundType = templateType.get(templateId);
+        if (!foundType) throw new Error("模板不存在");
+        if (!typesMatch(input.type, input.type, foundType)) throw new Error("模板类型必须与连接类型一致");
+      }
+    }
     const db = tx as unknown as QueryDb;
-    const wanted = new Map<string, boolean>();
-    for (const model of models) wanted.set(await ensureModel(db, input.type, model.name), model.enabled);
+    const wanted = new Map<string, { enabled: boolean; templateId: string | null }>();
+    for (const model of models) {
+      wanted.set(await ensureModel(db, input.type, model.name), {
+        enabled: model.enabled,
+        templateId: model.templateId,
+      });
+    }
     const now = new Date();
     let connectionId = input.id;
     if (connectionId) {
@@ -197,6 +383,7 @@ export async function upsertConnection(input: {
           enabled: input.enabled,
           isMaintenance: input.isMaintenance,
           groupName,
+          subgroup,
           updatedAt: now,
         })
         .where(eq(checkConnections.id, connectionId));
@@ -212,6 +399,7 @@ export async function upsertConnection(input: {
           enabled: input.enabled,
           isMaintenance: input.isMaintenance,
           groupName,
+          subgroup,
           createdAt: now,
           updatedAt: now,
         })
@@ -220,23 +408,32 @@ export async function upsertConnection(input: {
     }
     if (!connectionId) throw new Error("保存连接失败");
     const existingConfigs = await tx
-      .select({ id: checkConfigs.id, modelId: checkConfigs.modelId, enabled: checkConfigs.enabled })
+      .select({
+        id: checkConfigs.id,
+        modelId: checkConfigs.modelId,
+        enabled: checkConfigs.enabled,
+        templateId: checkConfigs.templateId,
+      })
       .from(checkConfigs)
       .where(eq(checkConfigs.connectionId, connectionId));
     const removeIds = existingConfigs.filter((row) => !wanted.has(row.modelId)).map((row) => row.id);
     if (removeIds.length > 0) await tx.delete(checkConfigs).where(inArray(checkConfigs.id, removeIds));
     for (const row of existingConfigs) {
-      const enabled = wanted.get(row.modelId);
-      if (enabled === undefined || enabled === row.enabled) continue;
-      await tx.update(checkConfigs).set({ enabled, updatedAt: now }).where(eq(checkConfigs.id, row.id));
+      const next = wanted.get(row.modelId);
+      if (!next || (next.enabled === row.enabled && next.templateId === row.templateId)) continue;
+      await tx
+        .update(checkConfigs)
+        .set({ enabled: next.enabled, templateId: next.templateId, updatedAt: now })
+        .where(eq(checkConfigs.id, row.id));
     }
     const present = new Set(existingConfigs.map((row) => row.modelId));
-    for (const [modelId, enabled] of wanted) {
+    for (const [modelId, next] of wanted) {
       if (present.has(modelId)) continue;
       await tx.insert(checkConfigs).values({
         connectionId,
         modelId,
-        enabled,
+        enabled: next.enabled,
+        templateId: next.templateId,
         createdAt: now,
         updatedAt: now,
       });
@@ -254,6 +451,7 @@ export async function batchUpdateConnections(input: {
   apiKey?: string;
   apiStyle?: string;
   groupName?: string | null;
+  subgroup?: string | null;
 }): Promise<void> {
   const ids = [...new Set(input.ids)];
   if (ids.length === 0) throw new Error("请选择连接");
@@ -275,7 +473,8 @@ export async function batchUpdateConnections(input: {
           endpoint,
           apiStyle: style,
           apiKey: input.apiKey ?? row.apiKey,
-          groupName: input.groupName !== undefined ? input.groupName : row.groupName,
+          groupName: input.groupName !== undefined ? input.groupName?.trim() || null : row.groupName,
+          subgroup: input.subgroup !== undefined ? input.subgroup?.trim() || null : row.subgroup,
           updatedAt: now,
         })
         .where(eq(checkConnections.id, row.id));

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
-  CpuIcon,
   Notification01Icon,
   SourceCodeIcon,
   SquareLock01Icon,
@@ -14,7 +13,6 @@ import { ConnectionWorkbench, type ConnectionRow } from "@/components/admin/conn
 import { CreateTrigger, RecordSheet } from "@/components/admin/record-sheet";
 import {
   GroupFields,
-  ModelFields,
   NotificationFields,
   TemplateFields,
   UnitField,
@@ -26,20 +24,19 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { FieldGroup } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { RuntimeSettings } from "@check-cx/db";
 import type {
   listAdminUsers,
   listGroups,
-  listModels,
   listNotifications,
   listTemplates,
 } from "@check-cx/db";
 
-type ModelRow = Awaited<ReturnType<typeof listModels>>[number];
 type TemplateRow = Awaited<ReturnType<typeof listTemplates>>[number];
 type GroupRow = Awaited<ReturnType<typeof listGroups>>[number];
 type NoticeRow = Awaited<ReturnType<typeof listNotifications>>[number];
@@ -136,7 +133,7 @@ function EmptyRecords({
   description,
   action,
 }: {
-  icon: typeof CpuIcon;
+  icon: typeof SourceCodeIcon;
   title: string;
   description: string;
   action: string;
@@ -165,134 +162,155 @@ function EditButton() {
 
 export function ConnectionList({
   connections,
+  templates,
   fallbackGroup,
   action,
 }: {
   connections: ConnectionRow[];
+  templates: TemplateChoice[];
   fallbackGroup: string | null;
   action: string;
 }) {
-  return <ConnectionWorkbench rows={connections} fallbackGroup={fallbackGroup} action={action} />;
+  return <ConnectionWorkbench rows={connections} templates={templates} fallbackGroup={fallbackGroup} action={action} />;
 }
 
-export function ModelList({
-  models,
-  templates,
-  configs,
-  action,
+function TemplateImportForm({
+  id,
+  op,
+  title,
+  description,
+  hint,
 }: {
-  models: ModelRow[];
-  templates: TemplateChoice[];
-  configs: { modelId: string }[];
-  action: string;
+  id: string;
+  op: string;
+  title: string;
+  description: string;
+  hint: string;
 }) {
-  if (models.length === 0) {
-    return (
-      <EmptyRecords icon={CpuIcon} title="还没有模型" description="新建之后可以挂到同类型的连接上。" action={action} />
-    );
-  }
-  const templateName = new Map(templates.map((template) => [template.id, template.name]));
   return (
-    <Panel>
-      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
-        <TableHeader>
-          <TableRow>
-            <TableHead className={cn(headClass, "w-28")}>类型</TableHead>
-            <TableHead className={headClass}>模型名</TableHead>
-            <TableHead className={cn(headClass, "hidden md:table-cell")}>模板</TableHead>
-            <TableHead className={cn(headClass, "hidden w-24 sm:table-cell")}>引用</TableHead>
-            <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {models.map((model) => {
-            const used = configs.filter((config) => config.modelId === model.id).length;
-            const template = model.templateId ? templateName.get(model.templateId) ?? model.templateId : "—";
-            return (
-              <TableRow key={model.id}>
-                <TableCell className={monoClass}>{model.type}</TableCell>
-                <TableCell className={cn(monoClass, "truncate")} title={model.model}>{model.model}</TableCell>
-                <TableCell className={cn(cellClass, "hidden truncate md:table-cell")} title={template}>{template}</TableCell>
-                <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{used}</TableCell>
-                <TableCell className={cn(cellClass, "text-right")}>
-                  <RecordSheet
-                    trigger={<EditButton />}
-                    title={model.model}
-                    description="类型要和引用它的连接一致。"
-                    op="save-model"
-                    recordId={model.id}
-                    deleteOp="delete-model"
-                    deleteTitle={`删除「${model.model}」？`}
-                    deleteDescription="仍被连接引用时无法删除。删除后无法恢复。"
-                  >
-                    <ModelFields
-                      idPrefix={`model-${model.id}`}
-                      templates={templates}
-                      draft={{ type: model.type, model: model.model, templateId: model.templateId }}
-                    />
-                  </RecordSheet>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </Panel>
+    <form action="/api/admin" method="post" encType="multipart/form-data" className="flex min-w-0 flex-col gap-3">
+      <input type="hidden" name="op" value={op} />
+      <div className="flex flex-col gap-1">
+        <h3 className="text-sm font-medium">{title}</h3>
+        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+      </div>
+      <Field>
+        <FieldLabel htmlFor={id} className="sr-only">JSON 文件</FieldLabel>
+        <div className="flex gap-2">
+          <Input id={id} name="file" type="file" accept="application/json,.json" required className="min-w-0 flex-1" />
+          <SubmitButton variant="outline" className="shrink-0">导入</SubmitButton>
+        </div>
+        <FieldDescription className="text-xs">{hint}</FieldDescription>
+      </Field>
+    </form>
   );
 }
 
-export function TemplateList({ templates, action }: { templates: TemplateRow[]; action: string }) {
-  if (templates.length === 0) {
-    return (
-      <EmptyRecords icon={SourceCodeIcon} title="还没有模板" description="新建之后可以挂到同类型的模型上。" action={action} />
-    );
+function TemplateTransfer() {
+  return (
+    <Card className="gap-4">
+      <CardHeader>
+        <CardTitle>导入导出</CardTitle>
+        <CardDescription>JSON 文件，单文件最大 8MB。</CardDescription>
+        <CardAction>
+          <Button variant="outline" size="sm" asChild>
+            <a href="/api/admin/templates">导出全部模板</a>
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="grid gap-6 lg:grid-cols-2 lg:gap-0 lg:divide-x">
+        <div className="lg:pr-6">
+          <TemplateImportForm
+            id="template-bundle"
+            op="import-template-bundle"
+            title="整包导入"
+            description="按 id、模型名，或名称加类型匹配，覆盖请求头和 metadata。会挂到连接里已勾选、且还没选用其他模板的同名模型。文件里没有的模板会保留。"
+            hint="先导出，改完 JSON 再导入。"
+          />
+        </div>
+        <div className="border-t pt-6 lg:border-t-0 lg:pt-0 lg:pl-6">
+          <TemplateImportForm
+            id="template-import"
+            op="import-templates"
+            title="导入模型目录"
+            description="Codex 导出的 JSON。可调用的模型写成模板，并挂到连接里已勾选的同名模型；推理档位写进 metadata。隐藏和不可调用的模型会跳过。"
+            hint="带推理档位的模型，连接接口请设为 Responses。"
+          />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function TemplateList({
+  templates,
+  refs,
+  action,
+}: {
+  templates: TemplateRow[];
+  refs: { templateId: string | null }[];
+  action: string;
+}) {
+  const useCount = new Map<string, number>();
+  for (const ref of refs) {
+    if (!ref.templateId) continue;
+    useCount.set(ref.templateId, (useCount.get(ref.templateId) ?? 0) + 1);
   }
   return (
-    <Panel>
-      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
-        <TableHeader>
-          <TableRow>
-            <TableHead className={headClass}>名称</TableHead>
-            <TableHead className={cn(headClass, "w-28")}>类型</TableHead>
-            <TableHead className={cn(headClass, "hidden w-28 md:table-cell")}>请求头</TableHead>
-            <TableHead className={cn(headClass, "hidden w-28 sm:table-cell")}>元数据</TableHead>
-            <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {templates.map((template) => (
-            <TableRow key={template.id}>
-              <TableCell className={cn(nameClass, "truncate")} title={template.name}>{template.name}</TableCell>
-              <TableCell className={monoClass}>{template.type}</TableCell>
-              <TableCell className={cn(monoClass, "hidden md:table-cell")}>{keyCount(template.requestHeader)}</TableCell>
-              <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{keyCount(template.metadata)}</TableCell>
-              <TableCell className={cn(cellClass, "text-right")}>
-                <RecordSheet
-                  trigger={<EditButton />}
-                  title={template.name}
-                  description="保存后，引用它的模型在下一轮检查使用新的请求头和 metadata。"
-                  op="save-template"
-                  recordId={template.id}
-                  deleteOp="delete-template"
-                  deleteTitle={`删除「${template.name}」？`}
-                  deleteDescription="删除后，引用它的模型不再使用这个模板。"
-                >
-                  <TemplateFields
-                    idPrefix={`template-${template.id}`}
-                    draft={{
-                      name: template.name,
-                      type: template.type,
-                      requestHeader: jsonText(template.requestHeader),
-                      metadata: jsonText(template.metadata),
-                    }}
-                  />
-                </RecordSheet>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Panel>
+    <div className="flex flex-col gap-6">
+      {templates.length === 0 ? (
+        <EmptyRecords icon={SourceCodeIcon} title="还没有模板" description="新建之后可以挂到连接里已勾选的同类型模型上，也可以从下方导入。" action={action} />
+      ) : (
+        <Panel>
+          <Table className="min-w-72 table-fixed md:min-w-[34rem]">
+            <TableHeader>
+              <TableRow>
+                <TableHead className={headClass}>名称</TableHead>
+                <TableHead className={cn(headClass, "w-28")}>类型</TableHead>
+                <TableHead className={cn(headClass, "hidden w-24 md:table-cell")}>请求头</TableHead>
+                <TableHead className={cn(headClass, "hidden w-24 sm:table-cell")}>元数据</TableHead>
+                <TableHead className={cn(headClass, "hidden w-16 sm:table-cell")}>引用</TableHead>
+                <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {templates.map((template) => (
+                <TableRow key={template.id}>
+                  <TableCell className={cn(nameClass, "truncate")} title={template.name}>{template.name}</TableCell>
+                  <TableCell className={monoClass}>{template.type}</TableCell>
+                  <TableCell className={cn(monoClass, "hidden md:table-cell")}>{keyCount(template.requestHeader)}</TableCell>
+                  <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{keyCount(template.metadata)}</TableCell>
+                  <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{useCount.get(template.id) ?? 0}</TableCell>
+                  <TableCell className={cn(cellClass, "text-right")}>
+                    <RecordSheet
+                      trigger={<EditButton />}
+                      title={template.name}
+                      description="保存后，引用它的连接模型在下一轮检查使用新的请求头和 metadata。"
+                      op="save-template"
+                      recordId={template.id}
+                      deleteOp="delete-template"
+                      deleteTitle={`删除「${template.name}」？`}
+                      deleteDescription="引用它的连接模型将不再使用模板。"
+                    >
+                      <TemplateFields
+                        idPrefix={`template-${template.id}`}
+                        draft={{
+                          name: template.name,
+                          type: template.type,
+                          requestHeader: jsonText(template.requestHeader),
+                          metadata: jsonText(template.metadata),
+                        }}
+                      />
+                    </RecordSheet>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Panel>
+      )}
+      <TemplateTransfer />
+    </div>
   );
 }
 

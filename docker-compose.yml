@@ -16,6 +16,17 @@ services:
       timeout: 5s
       retries: 20
 
+  migrate:
+    build:
+      context: .
+      target: migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-checkcx}:${POSTGRES_PASSWORD:-checkcx}@postgres:5432/${POSTGRES_DB:-checkcx}
+
   web:
     build:
       context: .
@@ -24,6 +35,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "${CHECK_CX_PORT:-3000}:3000"
     environment:
@@ -41,6 +54,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-checkcx}:${POSTGRES_PASSWORD:-checkcx}@postgres:5432/${POSTGRES_DB:-checkcx}
       CHECK_POLL_INTERVAL_SECONDS: ${CHECK_POLL_INTERVAL_SECONDS:-270}

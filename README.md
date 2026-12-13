@@ -27,11 +27,7 @@ No fake probes — every check is a real streaming model call, capturing the tru
 
 ### 🧠 Random Challenge Validation — Built to Catch Fake Relays
 
-Each check generates a fresh language challenge on the fly (category selection, reading comprehension, state tracking, logical implication, instruction following — 5 difficulty tiers) and requires the model to produce the one correct answer. Random guessing almost never passes — proxies that return canned text get exposed on the spot.
-
-### 📊 Model Capability Assessment
-
-Health checks also sample high-difficulty challenges (tiers 3–5), shown as an intelligence score on each card, with per-tier pass rates on hover. Failing a hard challenge affects the capability score, not the health status — weak models don't flap, but capability differences are visible at a glance.
+Each check generates a fresh language challenge on the fly (category selection or reading comprehension) and requires the model to produce the one correct answer. Random guessing almost never passes — proxies that return canned text get exposed on the spot.
 
 ### 📈 History Timeline & Uptime Stats
 
@@ -72,7 +68,7 @@ One-click light/dark theme toggle, follows your system preference automatically.
 
 ### Docker
 
-`docker-compose.yml` runs PostgreSQL, the panel, and the checker. Tables are created on first start.
+`docker-compose.yml` runs PostgreSQL, a one-shot migration, the panel, and the checker. The migration finishes before the panel and checker start.
 
 ```bash
 cp .env.example .env
@@ -99,7 +95,7 @@ To import an existing Supabase database, set `SOURCE_DATABASE_URL` and `DATABASE
 
 ## Admin
 
-Models, templates, check configs, groups, notifications, invites, and runtime settings live at `/admin`. Members can manage only their own group.
+Connections, templates, groups, notifications, invites, and runtime settings live at `/admin`. Each checked model on a connection can use its own request template. Members can manage only their own group.
 
 ## Configuration
 

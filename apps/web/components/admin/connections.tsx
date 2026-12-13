@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Activity01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "cn";
-import { ConnectionFields, type ConnectionDraft } from "@/components/admin/fields";
+import { ConnectionFields, type ConnectionDraft, type TemplateChoice } from "@/components/admin/fields";
 import { apiStyleLabel } from "@/components/admin/meta";
 import { CreateTrigger, RecordSheet } from "@/components/admin/record-sheet";
 import {
@@ -47,7 +47,8 @@ export type ConnectionRow = {
   enabled: boolean;
   isMaintenance: boolean;
   groupName: string | null;
-  models: { name: string; enabled: boolean }[];
+  subgroup: string | null;
+  models: { name: string; enabled: boolean; templateId: string | null }[];
 };
 
 const headClass = "h-8 px-3 font-mono text-[0.6875rem] font-normal tracking-[0.08em] text-muted-foreground uppercase";
@@ -56,15 +57,21 @@ const monoClass = "px-3 py-2 font-mono text-[0.75rem]";
 const nameClass = "px-3 py-2 text-[0.8125rem] font-medium";
 
 export function ConnectionWorkbench({
-  rows,
+  rows: connections,
+  templates,
   fallbackGroup,
   action,
 }: {
   rows: ConnectionRow[];
+  templates: TemplateChoice[];
   fallbackGroup: string | null;
   action: string;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [filter, setFilter] = useState("");
+  const groups = [...new Set(connections.map((row) => row.groupName || ""))];
+  const active = groups.some((name) => `group:${name}` === filter) ? filter : "";
+  const rows = active ? connections.filter((row) => `group:${row.groupName || ""}` === active) : connections;
   const [editOpen, setEditOpen] = useState(false);
   const [editKey, setEditKey] = useState(0);
   const ids = rows.filter((row) => selected.has(row.id)).map((row) => row.id);
@@ -100,6 +107,17 @@ export function ConnectionWorkbench({
         </Empty>
       ) : (
         <Card className="gap-0 py-0">
+          <div className="border-b px-3 py-2">
+            <NativeSelect aria-label="筛选供应商" className="max-w-[60vw]" value={active} onChange={(event) => {
+              setFilter(event.target.value);
+              setSelected(new Set());
+            }}>
+              <NativeSelectOption value="">全部供应商</NativeSelectOption>
+              {groups.map((name) => (
+                <NativeSelectOption key={name} value={`group:${name}`}>{name || "未分组"}</NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
           {ids.length > 0 ? (
             <div role="group" aria-label="批量操作" className="flex flex-wrap items-center gap-2 border-b bg-muted/50 px-3 py-2">
               <span role="status" className="mr-auto text-xs tabular-nums">已选 {ids.length} 条</span>
@@ -150,6 +168,7 @@ export function ConnectionWorkbench({
                 <TableHead className={headClass}>名称</TableHead>
                 <TableHead className={cn(headClass, "hidden w-28 md:table-cell")}>类型</TableHead>
                 <TableHead className={cn(headClass, "hidden lg:table-cell")}>Base URL</TableHead>
+                <TableHead className={cn(headClass, "hidden w-28 md:table-cell")}>供应商</TableHead>
                 <TableHead className={cn(headClass, "hidden w-28 md:table-cell")}>分组</TableHead>
                 <TableHead className={cn(headClass, "hidden w-28 sm:table-cell")}>模型</TableHead>
                 <TableHead className={cn(headClass, "w-16")}>启用</TableHead>
@@ -159,6 +178,7 @@ export function ConnectionWorkbench({
             <TableBody>
               {rows.map((row) => {
                 const enabledCount = row.models.filter((model) => model.enabled).length;
+                const templateCount = row.models.filter((model) => model.templateId).length;
                 const style = apiStyleLabel(row.type, row.apiStyle);
                 const draft: ConnectionDraft = {
                   name: row.name,
@@ -169,6 +189,7 @@ export function ConnectionWorkbench({
                   enabled: row.enabled,
                   isMaintenance: row.isMaintenance,
                   groupName: row.groupName,
+                  subgroup: row.subgroup,
                   models: row.models,
                 };
                 return (
@@ -182,6 +203,7 @@ export function ConnectionWorkbench({
                     </TableCell>
                     <TableCell className={nameClass}>
                       <span className="block truncate" title={row.name}>{row.name}</span>
+                      <span className="block whitespace-normal break-all text-xs text-muted-foreground md:hidden">{row.groupName || "未分组"}{row.subgroup && ` · ${row.subgroup}`}</span>
                       <span className="font-mono text-xs text-muted-foreground sm:hidden">已选 {row.models.length} · 启用 {enabledCount}</span>
                       {row.isMaintenance ? <span className="text-muted-foreground">维护</span> : null}
                     </TableCell>
@@ -193,7 +215,10 @@ export function ConnectionWorkbench({
                     <TableCell className={cn(cellClass, "hidden truncate md:table-cell")} title={row.groupName ?? ""}>
                       {row.groupName ?? "—"}
                     </TableCell>
-                    <TableCell className={cn(monoClass, "hidden sm:table-cell")} title={`已选 ${row.models.length}，启用 ${enabledCount}`}>
+                    <TableCell className={cn(cellClass, "hidden truncate md:table-cell")} title={row.subgroup ?? ""}>
+                      {row.subgroup ?? "—"}
+                    </TableCell>
+                    <TableCell className={cn(monoClass, "hidden sm:table-cell")} title={`已选 ${row.models.length}，启用 ${enabledCount}，模板 ${templateCount}`}>
                       {row.models.length} · {enabledCount}
                     </TableCell>
                     <TableCell className={cellClass}>
@@ -214,6 +239,7 @@ export function ConnectionWorkbench({
                         <ConnectionFields
                           idPrefix={`connection-${row.id}`}
                           draft={draft}
+                          templates={templates}
                           fallbackGroup={fallbackGroup}
                           connectionId={row.id}
                         />
@@ -288,8 +314,12 @@ function BatchEditSheet({
                 <Input id="batch-edit-key" name="apiKey" type="password" autoComplete="new-password" className="font-mono" placeholder="不修改" />
               </Field>
               <Field>
-                <FieldLabel htmlFor="batch-edit-group">分组</FieldLabel>
+                <FieldLabel htmlFor="batch-edit-group">供应商</FieldLabel>
                 <Input id="batch-edit-group" name="groupName" className="font-mono" placeholder="不修改" />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="batch-edit-subgroup">分组</FieldLabel>
+                <Input id="batch-edit-subgroup" name="subgroup" placeholder="不修改" />
               </Field>
             </FieldGroup>
           </div>

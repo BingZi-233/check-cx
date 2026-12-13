@@ -1,11 +1,10 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   availabilityPct,
   emptyAvailability,
   emptyStatistics,
   monitoredModelName,
   type AvailabilityStat,
-  type IntelligenceStat,
   type ProviderStatistics,
   type TimelinePoint,
 } from "@check-cx/domain";
@@ -18,6 +17,7 @@ export interface SnapshotRow {
   type: string;
   model: string;
   groupName: string | null;
+  subgroup: string | null;
   endpoint: string;
   enabled: boolean;
   isMaintenance: boolean;
@@ -25,7 +25,6 @@ export interface SnapshotRow {
   timeline: TimelinePoint[];
   statistics: ProviderStatistics;
   availability: AvailabilityStat[];
-  intelligence: IntelligenceStat | null;
   updatedAt: Date;
 }
 
@@ -35,13 +34,13 @@ const boardColumns = {
   type: checkSnapshots.type,
   model: checkSnapshots.model,
   groupName: checkSnapshots.groupName,
+  subgroup: checkSnapshots.subgroup,
   endpoint: checkSnapshots.endpoint,
   enabled: checkSnapshots.enabled,
   isMaintenance: checkSnapshots.isMaintenance,
   latest: checkSnapshots.latest,
   statistics: checkSnapshots.statistics,
   availability: checkSnapshots.availability,
-  intelligence: checkSnapshots.intelligence,
   updatedAt: checkSnapshots.updatedAt,
 };
 
@@ -54,7 +53,8 @@ export async function listBoardSnapshots() {
 }
 
 export async function listGroupTimeline(groupName: string | null) {
-  const groupFilter = groupName ? eq(checkSnapshots.groupName, groupName) : isNull(checkSnapshots.groupName);
+  const whitespace = " \t\n\r\v\f\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+  const groupFilter = sql`btrim(coalesce(${checkSnapshots.groupName}, ''), ${whitespace}) = ${groupName?.trim() ?? ""}`;
   return getDb()
     .select({
       ...boardColumns,
@@ -92,6 +92,7 @@ export async function saveRoundSnapshots(
     type: string;
     model: string;
     groupName: string | null;
+    subgroup: string | null;
     endpoint: string;
     latest: TimelinePoint;
     timeline: TimelinePoint[];
@@ -109,6 +110,7 @@ export async function saveRoundSnapshots(
           type: update.type,
           model: update.model,
           groupName: update.groupName,
+          subgroup: update.subgroup,
           endpoint: update.endpoint,
           enabled: true,
           isMaintenance: false,
@@ -116,7 +118,6 @@ export async function saveRoundSnapshots(
           timeline: update.timeline,
           statistics: update.statistics,
           availability: emptyAvailability(),
-          intelligence: null,
           updatedAt: new Date(),
         })
         .onConflictDoUpdate({
@@ -125,7 +126,6 @@ export async function saveRoundSnapshots(
             name: update.name,
             type: update.type,
             model: update.model,
-            groupName: update.groupName,
             endpoint: update.endpoint,
             latest: update.latest,
             timeline: update.timeline,
@@ -141,7 +141,6 @@ export async function saveAggregateMetrics(
   rows: Array<{
     configId: string;
     availability: AvailabilityStat[];
-    intelligence: IntelligenceStat | null;
   }>,
 ): Promise<void> {
   const db = getDb();
@@ -150,7 +149,6 @@ export async function saveAggregateMetrics(
       .update(checkSnapshots)
       .set({
         availability: row.availability,
-        intelligence: row.intelligence,
         updatedAt: new Date(),
       })
       .where(eq(checkSnapshots.configId, row.configId));
@@ -168,6 +166,7 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
       connectionEnabled: checkConnections.enabled,
       isMaintenance: checkConnections.isMaintenance,
       groupName: checkConnections.groupName,
+      subgroup: checkConnections.subgroup,
       model: checkModels.model,
     })
     .from(checkConfigs)
@@ -187,6 +186,7 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
       type: row.type,
       model: row.model,
       groupName: row.groupName,
+      subgroup: row.subgroup,
       endpoint: row.endpoint,
       enabled,
       isMaintenance: row.isMaintenance,
@@ -194,7 +194,6 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
       timeline: [],
       statistics: emptyStatistics(),
       availability: emptyAvailability(),
-      intelligence: null,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
@@ -204,6 +203,7 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
         type: row.type,
         model: row.model,
         groupName: row.groupName,
+        subgroup: row.subgroup,
         endpoint: row.endpoint,
         enabled,
         isMaintenance: row.isMaintenance,

@@ -73,16 +73,6 @@ export interface AvailabilityStat {
   availabilityPct: number | null;
 }
 
-export interface IntelligenceStat {
-  totalSamples: number;
-  d1PassRate: number | null;
-  d2PassRate: number | null;
-  d3PassRate: number | null;
-  d4PassRate: number | null;
-  d5PassRate: number | null;
-  totalScore: number | null;
-}
-
 export interface OfficialStatus {
   status: OfficialHealthStatus;
   message: string;
@@ -99,7 +89,6 @@ export const DEFAULT_RETENTION_DAYS = 30;
 export const DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS = 300;
 
 const PERIODS = ["7d", "15d", "30d"] as const;
-const INTELLIGENCE_WEIGHT: Record<number, number> = { 1: 1, 2: 2, 3: 4, 4: 8, 5: 16 };
 
 export function pollIntervalLabel(seconds: number): string {
   if (seconds % 60 === 0) {
@@ -262,36 +251,6 @@ export function emptyAvailability(): AvailabilityStat[] {
   }));
 }
 
-export function intelligenceFromBuckets(
-  buckets: Array<{ difficulty: number; samples: number; passed: number }>,
-): IntelligenceStat {
-  const rates: Record<number, number | null> = { 1: null, 2: null, 3: null, 4: null, 5: null };
-  let totalSamples = 0;
-  let weightedPassed = 0;
-  let weightedSamples = 0;
-
-  for (const bucket of buckets) {
-    totalSamples += bucket.samples;
-    rates[bucket.difficulty] =
-      bucket.samples >= 5 ? Math.round((10000 * bucket.passed) / bucket.samples) / 100 : null;
-    const weight = INTELLIGENCE_WEIGHT[bucket.difficulty];
-    if (bucket.samples >= 5 && weight) {
-      weightedPassed += weight * bucket.passed;
-      weightedSamples += weight * bucket.samples;
-    }
-  }
-
-  return {
-    totalSamples,
-    d1PassRate: rates[1],
-    d2PassRate: rates[2],
-    d3PassRate: rates[3],
-    d4PassRate: rates[4],
-    d5PassRate: rates[5],
-    totalScore: weightedSamples === 0 ? null : Math.round((10000 * weightedPassed) / weightedSamples) / 100,
-  };
-}
-
 export interface RequestTemplateShape {
   type: ProviderType;
   requestHeader?: Record<string, string> | null;
@@ -315,6 +274,7 @@ export interface ResolvedCheckTarget {
   apiStyle: ApiStyle;
   apiKey: string;
   groupName: string | null;
+  subgroup: string | null;
   isMaintenance: boolean;
   requestHeaders: Record<string, string> | null;
   metadata: Record<string, unknown> | null;
@@ -459,3 +419,7 @@ export {
   themeForeground,
 } from "./site.ts";
 export type { SiteFooterLink, SiteImageMime } from "./site.ts";
+export { templatesFromCatalog } from "./catalog-import.ts";
+export type { CatalogTemplate } from "./catalog-import.ts";
+export { templateBundle, templatesFromBundle } from "./template-bundle.ts";
+export type { TemplateBundleItem } from "./template-bundle.ts";

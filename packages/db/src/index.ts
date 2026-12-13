@@ -1,5 +1,4 @@
 export { getDb, getSql } from "./client.ts";
-export { migrate } from "./migrate.ts";
 export { dropExpiredPartitions, ensureMonthPartition, ensureMonthRange } from "./partitions.ts";
 export { getRuntimeSettings, saveRuntimeSettings } from "./settings.ts";
 export type { RuntimeSettings } from "./settings.ts";
@@ -13,13 +12,14 @@ export {
   listAdminUsers,
   listCheckTargets,
   listConnections,
+  listConnectionGroupNames,
   listGroups,
-  listModels,
   listNotifications,
+  listTemplateModelNames,
   listTemplates,
 } from "./catalog.ts";
-export { insertChallenges, insertHistory, loadAvailabilityCounts, loadIntelligenceBuckets } from "./history.ts";
-export type { AvailabilityCount, ChallengeInsert, HistoryInsert, IntelligenceBucket } from "./history.ts";
+export { insertChallenges, insertHistory, loadAvailabilityCounts } from "./history.ts";
+export type { AvailabilityCount, ChallengeInsert, HistoryInsert } from "./history.ts";
 export {
   availabilityFromCounts,
   listBoardSnapshots,
@@ -37,13 +37,13 @@ export {
   deleteAdminUser,
   deleteConnection,
   deleteGroup,
-  deleteModel,
   deleteNotification,
   deleteTemplate,
+  importCatalogTemplates,
+  importTemplateBundle,
   upsertAdminUser,
   upsertConnection,
   upsertGroup,
-  upsertModel,
   upsertNotification,
   upsertTemplate,
 } from "./writes.ts";

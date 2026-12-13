@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { ProviderType, ResolvedCheckTarget } from "@check-cx/domain";
 import { isApiStyleFor, isProviderType, mergeTemplate, monitoredModelName, typesMatch } from "@check-cx/domain";
 import { getDb } from "./client.ts";
@@ -22,6 +22,7 @@ export async function listCheckTargets(): Promise<ResolvedCheckTarget[]> {
       apiStyle: checkConnections.apiStyle,
       apiKey: checkConnections.apiKey,
       groupName: checkConnections.groupName,
+      subgroup: checkConnections.subgroup,
       isMaintenance: checkConnections.isMaintenance,
       model: checkModels.model,
       modelType: checkModels.type,
@@ -32,7 +33,7 @@ export async function listCheckTargets(): Promise<ResolvedCheckTarget[]> {
     .from(checkConfigs)
     .innerJoin(checkConnections, eq(checkConnections.id, checkConfigs.connectionId))
     .innerJoin(checkModels, eq(checkModels.id, checkConfigs.modelId))
-    .leftJoin(checkRequestTemplates, eq(checkRequestTemplates.id, checkModels.templateId))
+    .leftJoin(checkRequestTemplates, eq(checkRequestTemplates.id, checkConfigs.templateId))
     .where(and(eq(checkConnections.enabled, true), eq(checkConfigs.enabled, true)))
     .orderBy(asc(checkConfigs.id));
 
@@ -59,6 +60,7 @@ export async function listCheckTargets(): Promise<ResolvedCheckTarget[]> {
       apiStyle: row.apiStyle,
       apiKey: row.apiKey,
       groupName: row.groupName,
+      subgroup: row.subgroup,
       isMaintenance: row.isMaintenance,
       requestHeaders: merged.requestHeaders,
       metadata: merged.metadata,
@@ -71,8 +73,13 @@ export async function listTemplates() {
   return getDb().select().from(checkRequestTemplates).orderBy(asc(checkRequestTemplates.name));
 }
 
-export async function listModels() {
-  return getDb().select().from(checkModels).orderBy(asc(checkModels.type), asc(checkModels.model));
+export async function listTemplateModelNames(): Promise<{ templateId: string; model: string }[]> {
+  const rows = await getDb()
+    .select({ templateId: checkConfigs.templateId, model: checkModels.model })
+    .from(checkConfigs)
+    .innerJoin(checkModels, eq(checkModels.id, checkConfigs.modelId))
+    .where(isNotNull(checkConfigs.templateId));
+  return rows.flatMap((row) => (row.templateId ? [{ templateId: row.templateId, model: row.model }] : []));
 }
 
 export async function listConnections() {
@@ -86,6 +93,7 @@ export async function listConnections() {
         modelId: checkConfigs.modelId,
         enabled: checkConfigs.enabled,
         model: checkModels.model,
+        templateId: checkConfigs.templateId,
       })
       .from(checkConfigs)
       .innerJoin(checkModels, eq(checkModels.id, checkConfigs.modelId))
@@ -101,6 +109,11 @@ export async function listConnections() {
     ...connection,
     models: grouped.get(connection.id) ?? [],
   }));
+}
+
+export async function listConnectionGroupNames() {
+  const rows = await getDb().selectDistinct({ groupName: checkConnections.groupName }).from(checkConnections);
+  return new Set(rows.map(({ groupName }) => groupName?.trim() ?? "").filter(Boolean));
 }
 
 export async function listGroups() {

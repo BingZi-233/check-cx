@@ -5,16 +5,18 @@ import {
   deleteAdminUser,
   deleteConnection,
   deleteGroup,
-  deleteModel,
   deleteNotification,
   deleteTemplate,
+  importCatalogTemplates,
+  importTemplateBundle,
   listConnections,
+  listTemplateModelNames,
+  listTemplates,
   saveRuntimeSettings,
   saveSiteSettings,
   upsertAdminUser,
   upsertConnection,
   upsertGroup,
-  upsertModel,
   upsertNotification,
   upsertTemplate,
   type SiteAssetWrite,
@@ -30,10 +32,15 @@ import {
   parseSiteFooterText,
   parseSiteTitle,
   parseThemeColor,
+  templateBundle,
+  templatesFromBundle,
+  templatesFromCatalog,
   SITE_IMAGE_MAX_BYTES,
   type Actor,
   type ProviderType,
 } from "@check-cx/domain";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function text(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
@@ -63,13 +70,38 @@ function headerRecord(raw: string): Record<string, string> | null {
   return headers;
 }
 
+export async function exportTemplateBundle(): Promise<{ filename: string; body: string }> {
+  const [rows, usages] = await Promise.all([listTemplates(), listTemplateModelNames()]);
+  const modelsByTemplate = new Map<string, Set<string>>();
+  for (const usage of usages) {
+    const names = modelsByTemplate.get(usage.templateId) ?? new Set<string>();
+    names.add(usage.model);
+    modelsByTemplate.set(usage.templateId, names);
+  }
+  const bundle = templateBundle(
+    rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      type: row.type,
+      requestHeader: row.requestHeader,
+      metadata: row.metadata,
+      models: [...(modelsByTemplate.get(row.id) ?? [])],
+    })),
+  );
+  const day = new Date().toISOString().slice(0, 10);
+  return {
+    filename: `check-cx-templates-${day}.json`,
+    body: `${JSON.stringify(bundle, null, 2)}\n`,
+  };
+}
+
 export async function handleAdminAction(actor: Actor, form: FormData): Promise<void> {
   const op = text(form, "op");
   const adminOnly = new Set([
     "save-template",
+    "import-templates",
+    "import-template-bundle",
     "delete-template",
-    "save-model",
-    "delete-model",
     "save-group",
     "delete-group",
     "save-notification",
@@ -91,21 +123,38 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
     });
     return;
   }
-  if (op === "delete-template") return deleteTemplate(text(form, "id"));
-  if (op === "save-model") {
-    await upsertModel({
-      id: text(form, "id") || undefined,
-      type: text(form, "type"),
-      model: text(form, "model"),
-      templateId: text(form, "templateId") || null,
-    });
+  if (op === "import-templates") {
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new Error("请选择 JSON 文件");
+    if (file.size > 2_000_000) throw new Error("文件超过 2MB");
+    let payload: unknown;
+    try {
+      payload = JSON.parse(await file.text());
+    } catch {
+      throw new Error("模型目录格式无效");
+    }
+    await importCatalogTemplates(templatesFromCatalog(payload));
     return;
   }
-  if (op === "delete-model") return deleteModel(text(form, "id"));
+  if (op === "import-template-bundle") {
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new Error("请选择 JSON 文件");
+    if (file.size > 8_000_000) throw new Error("文件超过 8MB");
+    let payload: unknown;
+    try {
+      payload = JSON.parse(await file.text());
+    } catch {
+      throw new Error("模板包格式无效");
+    }
+    await importTemplateBundle(templatesFromBundle(payload));
+    return;
+  }
+  if (op === "delete-template") return deleteTemplate(text(form, "id"));
   if (op === "save-connection") {
     const type = text(form, "type");
     if (!isProviderType(type)) throw new Error("提供商类型无效");
-    const groupName = text(form, "groupName") || null;
+    const groupName = text(form, "groupName");
+    if (!groupName) throw new Error("请填写供应商");
     if (!canManageGroup(actor, groupName)) throw new Error("无权管理该分组");
     if (text(form, "id")) {
       const connections = await listConnections();
@@ -116,16 +165,19 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
     if (!isApiStyleFor(type, apiStyle)) throw new Error("接口与提供商类型不匹配");
     const names = form.getAll("models").map((item) => String(item).trim());
     const flags = form.getAll("modelEnabled").map((item) => String(item));
-    if (names.length !== flags.length) throw new Error("模型状态无效");
-    const models: { name: string; enabled: boolean }[] = [];
+    const templateIds = form.getAll("modelTemplate").map((item) => String(item).trim());
+    if (names.length !== flags.length || names.length !== templateIds.length) throw new Error("模型状态无效");
+    const models: { name: string; enabled: boolean; templateId: string | null }[] = [];
     const seen = new Set<string>();
     for (let index = 0; index < names.length; index += 1) {
       const name = names[index];
       const flag = flags[index];
       if (!name || seen.has(name)) continue;
       if (flag !== "on" && flag !== "off") throw new Error("模型状态无效");
+      const templateId = templateIds[index] || null;
+      if (templateId && !UUID_PATTERN.test(templateId)) throw new Error("模板不存在");
       seen.add(name);
-      models.push({ name, enabled: flag === "on" });
+      models.push({ name, enabled: flag === "on", templateId });
     }
     await upsertConnection({
       id: text(form, "id") || undefined,
@@ -137,6 +189,7 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
       enabled: form.get("enabled") === "on",
       isMaintenance: form.get("isMaintenance") === "on",
       groupName,
+      subgroup: text(form, "subgroup") || null,
       models,
     });
     return;
@@ -148,7 +201,8 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
     const apiKey = optionalText(form, "apiKey");
     const apiStyle = optionalText(form, "apiStyle");
     const groupName = optionalText(form, "groupName");
-    if (!endpoint && !apiKey && !apiStyle && groupName === undefined) throw new Error("没有要修改的字段");
+    const subgroup = optionalText(form, "subgroup");
+    if (!endpoint && !apiKey && !apiStyle && !groupName && !subgroup) throw new Error("没有要修改的字段");
     if (groupName !== undefined && !canManageGroup(actor, groupName)) throw new Error("无权管理该分组");
     if (apiStyle) {
       for (const connection of selected) {
@@ -157,7 +211,7 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
         }
       }
     }
-    await batchUpdateConnections({ ids, endpoint, apiKey, apiStyle, groupName });
+    await batchUpdateConnections({ ids, endpoint, apiKey, apiStyle, groupName, subgroup });
     return;
   }
   if (op === "batch-delete-connections") {

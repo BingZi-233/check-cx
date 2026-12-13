@@ -5,6 +5,7 @@ Check CX 是 AI 模型 API 健康监控。公开面板和管理后台在 `apps/w
 ## 常用命令
 
 - `pnpm install`
+- `pnpm db:migrate`：数据库迁移。`dev`、`start`、`worker` 会先执行它
 - `pnpm dev`：面板
 - `pnpm worker`：检查进程
 - `pnpm lint`
@@ -20,6 +21,6 @@ Check CX 是 AI 模型 API 健康监控。公开面板和管理后台在 `apps/w
 
 ## 代码
 
-- 包边界见 `docs/ARCHITECTURE.md`。`packages/domain` 放规则，`packages/db` 放 SQL。
+- 包边界见 `docs/ARCHITECTURE.md`。`packages/domain` 放规则，`packages/db` 放数据访问，`packages/migrate` 放迁移。
 - 页面请求不能调用模型。
 - 改完至少跑 `pnpm lint` 和 `pnpm test`。动到路由或服务端时再跑 `pnpm build`。

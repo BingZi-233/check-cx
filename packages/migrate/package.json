@@ -1,0 +1,19 @@
+{
+  "name": "@check-cx/migrate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "migrate:supabase": "tsx src/migrate-from-supabase.ts"
+  },
+  "dependencies": {
+    "@check-cx/db": "workspace:*",
+    "@check-cx/domain": "workspace:*",
+    "postgres": "^3.4.7",
+    "tsx": "^4.20.5"
+  }
+}

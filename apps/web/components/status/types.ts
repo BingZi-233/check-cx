@@ -1,4 +1,4 @@
-import type { AvailabilityStat, IntelligenceStat, TimelinePoint } from "@check-cx/domain";
+import type { AvailabilityStat, TimelinePoint } from "@check-cx/domain";
 
 export type TrendPeriod = "7d" | "15d" | "30d";
 
@@ -8,12 +8,12 @@ export interface BoardRow {
   type: string;
   model: string;
   groupName: string | null;
+  subgroup: string | null;
   endpoint: string;
   isMaintenance: boolean;
   latest: TimelinePoint | null;
   statistics: { successRate: number; avgLatencyMs: number | null };
   availability: AvailabilityStat[];
-  intelligence: IntelligenceStat | null;
   timeline?: TimelinePoint[];
 }
 

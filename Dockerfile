@@ -19,6 +19,10 @@ COPY --from=web-build /app/apps/web/.next/static ./apps/web/.next/static
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]
 
+FROM base AS migrate
+ENV NODE_ENV=production
+CMD ["pnpm", "--filter", "@check-cx/migrate", "start"]
+
 FROM base AS worker
 ENV NODE_ENV=production
 CMD ["pnpm", "--filter", "@check-cx/worker", "start"]

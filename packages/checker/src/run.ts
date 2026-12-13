@@ -11,17 +11,14 @@ import {
   type ResolvedCheckTarget,
 } from "@check-cx/domain";
 import { generateChallenge, validateResponse } from "./challenge.ts";
+import { requestBody } from "./codex-body.ts";
 import { measureEndpointPing } from "./ping.ts";
+import { parseReasoningSuffix, type ReasoningEffort } from "./reasoning.ts";
 import { sanitize } from "./sanitize.ts";
 
 const EXCLUDED_METADATA_KEYS = new Set(["model", "prompt", "messages", "abortSignal"]);
-const REASONING_ALIASES: Record<string, "low" | "medium" | "high"> = {
-  mini: "low",
-  minimal: "low",
-  low: "low",
-  medium: "medium",
-  high: "high",
-};
+// 未知模型不在 SDK 目录里时，省略此项会打兼容模式警告，并被收成 4096。
+const MAX_OUTPUT_TOKENS = 4096;
 const REASONING_PATTERNS = [/codex/i, /\bgpt-5/i, /\bo[1-9](?:-|$)/i, /\bdeepseek-r1/i, /\bqwq/i];
 const ABORTED = /request was aborted\.?/i;
 
@@ -32,13 +29,13 @@ export interface CheckOutcome {
   model: string;
   endpoint: string;
   groupName: string | null;
+  subgroup: string | null;
   status: HealthStatus;
   latencyMs: number | null;
   pingLatencyMs: number | null;
   checkedAt: string;
   message: string;
   challenge: {
-    difficulty: number;
     category: string;
     expectedAnswer: string;
     responseExcerpt: string | null;
@@ -46,12 +43,10 @@ export interface CheckOutcome {
   } | null;
 }
 
-function parseModel(model: string): { modelId: string; reasoningEffort?: "low" | "medium" | "high" } {
+function parseModel(model: string): { modelId: string; reasoningEffort?: ReasoningEffort } {
   const trimmed = model.trim();
-  const match = trimmed.match(/^(.*?)[@#](mini|minimal|low|medium|high)$/i);
-  if (match) {
-    return { modelId: match[1].trim() || trimmed, reasoningEffort: REASONING_ALIASES[match[2].toLowerCase()] };
-  }
+  const suffixed = parseReasoningSuffix(trimmed);
+  if (suffixed) return suffixed;
   if (REASONING_PATTERNS.some((pattern) => pattern.test(trimmed))) {
     return { modelId: trimmed, reasoningEffort: "medium" };
   }
@@ -92,7 +87,7 @@ function customFetch(endpoint: string, metadata: Record<string, unknown> | null,
       return fetch(nextInput, {
         ...init,
         headers: merged,
-        body: JSON.stringify(metadata ? { ...body, ...metadata } : body),
+        body: JSON.stringify(requestBody(body, metadata, requestUrl.pathname)),
       });
     } catch {
       return fetch(nextInput, { ...init, headers: merged });
@@ -156,6 +151,7 @@ function outcome(
     model: target.model,
     endpoint: target.endpoint,
     groupName: target.groupName,
+    subgroup: target.subgroup,
     status,
     latencyMs,
     pingLatencyMs,
@@ -178,6 +174,7 @@ async function checkOnce(target: ResolvedCheckTarget): Promise<CheckOutcome> {
     const result = streamText({
       model: created.model,
       prompt: challenge.prompt,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
       abortSignal: controller.signal,
       ...(created.reasoningEffort ? { providerOptions: { openai: { reasoningEffort: created.reasoningEffort } } } : {}),
       onError: ({ error }) => {
@@ -209,13 +206,12 @@ async function checkOnce(target: ResolvedCheckTarget): Promise<CheckOutcome> {
     const response = stripped.content || stripped.think || reasoning;
     const validation = validateResponse(response, challenge.expectedAnswer);
     const challengeResult = {
-      difficulty: challenge.difficulty,
       category: challenge.category,
       expectedAnswer: challenge.expectedAnswer,
       responseExcerpt: validation.normalized,
       passed: validation.valid,
     };
-    if (!validation.valid && challenge.difficulty <= 2) {
+    if (!validation.valid) {
       return outcome(
         target,
         "validation_failed",
@@ -227,12 +223,7 @@ async function checkOnce(target: ResolvedCheckTarget): Promise<CheckOutcome> {
       );
     }
     const status: HealthStatus = latencyMs <= DEGRADED_THRESHOLD_MS ? "operational" : "degraded";
-    const message =
-      status === "degraded"
-        ? `响应成功但耗时 ${latencyMs}ms`
-        : validation.valid
-          ? `验证通过 (${latencyMs}ms)`
-          : `响应成功 (${latencyMs}ms)`;
+    const message = status === "degraded" ? `响应成功但耗时 ${latencyMs}ms` : `验证通过 (${latencyMs}ms)`;
     return outcome(target, status, latencyMs, pingLatencyMs, checkedAt, message, challengeResult);
   } catch (error) {
     return outcome(target, "error", null, await pingPromise, checkedAt, errorMessage(error), null);

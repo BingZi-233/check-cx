@@ -10,7 +10,6 @@ import {
   defaultApiStyle,
   inferApiStyle,
   monitoredModelName,
-  intelligenceFromBuckets,
   isApiStyleFor,
   normalizeBaseURL,
   parseFooterLinks,
@@ -72,17 +71,9 @@ test("maintenance overlay rewrites status only", () => {
   assert.equal(point.checkedAt, "t");
 });
 
-test("availability and intelligence match the old rounding", () => {
+test("availability matches the old rounding", () => {
   assert.equal(availabilityPct(1, 3), 33.33);
   assert.equal(availabilityPct(0, 0), null);
-  const score = intelligenceFromBuckets([
-    { difficulty: 1, samples: 5, passed: 4 },
-    { difficulty: 5, samples: 4, passed: 4 },
-  ]);
-  assert.equal(score.d1PassRate, 80);
-  assert.equal(score.d5PassRate, null);
-  assert.equal(score.totalSamples, 9);
-  assert.equal(score.totalScore, 80);
 });
 
 test("access and template type rules", () => {

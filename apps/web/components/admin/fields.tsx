@@ -206,7 +206,7 @@ export function UnitField({
   );
 }
 
-export type TemplateChoice = { id: string; name: string };
+export type TemplateChoice = { id: string; name: string; type: string };
 
 function providerOf(value: string | undefined): ProviderType {
   return value && isProviderType(value) ? value : "openai";
@@ -225,7 +225,8 @@ export type ConnectionDraft = {
   enabled: boolean;
   isMaintenance: boolean;
   groupName: string | null;
-  models: { name: string; enabled: boolean }[];
+  subgroup: string | null;
+  models: { name: string; enabled: boolean; templateId: string | null }[];
 };
 
 function sortNames(names: Iterable<string>): string[] {
@@ -235,11 +236,13 @@ function sortNames(names: Iterable<string>): string[] {
 export function ConnectionFields({
   idPrefix,
   draft,
+  templates,
   fallbackGroup,
   connectionId,
 }: {
   idPrefix: string;
   draft: ConnectionDraft | null;
+  templates: TemplateChoice[];
   fallbackGroup: string | null;
   connectionId?: string;
 }) {
@@ -257,6 +260,9 @@ export function ConnectionFields({
   const [enabled, setEnabled] = useState<Map<string, boolean>>(
     () => new Map(draft?.models.map((model) => [model.name, model.enabled]) ?? []),
   );
+  const [templatesByModel, setTemplatesByModel] = useState<Map<string, string>>(
+    () => new Map(draft?.models.flatMap((model) => (model.templateId ? [[model.name, model.templateId] as const] : [])) ?? []),
+  );
   const [query, setQuery] = useState("");
   const [manual, setManual] = useState("");
   const [fetching, setFetching] = useState(false);
@@ -268,6 +274,8 @@ export function ConnectionFields({
   );
   const needle = query.trim().toLowerCase();
   const checkedNames = sortNames(checked);
+  const templateOptions = templates.filter((template) => template.type === type);
+  const allowedTemplates = new Set(templateOptions.map((template) => template.id));
   const visibleUnchecked = options.filter((name) => !checked.has(name) && (!needle || name.toLowerCase().includes(needle)));
   const visible = [...checkedNames, ...visibleUnchecked];
   const stateRef = useRef({ checked, initialNames, type, initialType });
@@ -366,6 +374,20 @@ export function ConnectionFields({
     }
   }
 
+  function chosenTemplate(name: string): string {
+    const id = templatesByModel.get(name) ?? "";
+    return allowedTemplates.has(id) ? id : "";
+  }
+
+  function setTemplate(name: string, templateId: string) {
+    setTemplatesByModel((current) => {
+      const next = new Map(current);
+      if (templateId) next.set(name, templateId);
+      else next.delete(name);
+      return next;
+    });
+  }
+
   function confirmSave() {
     const form = rootRef.current?.closest("form");
     bypass.current = true;
@@ -380,6 +402,7 @@ export function ConnectionFields({
         <span hidden key={name}>
           <input type="hidden" name="models" value={name} />
           <input type="hidden" name="modelEnabled" value={enabled.get(name) === false ? "off" : "on"} />
+          <input type="hidden" name="modelTemplate" value={chosenTemplate(name)} />
         </span>
       ))}
       <Cluster title="基本信息">
@@ -395,9 +418,17 @@ export function ConnectionFields({
         <TextField
           id={`${idPrefix}-group`}
           name="groupName"
-          label="分组"
+          label="供应商"
           defaultValue={draft?.groupName ?? fallbackGroup ?? ""}
+          required
           mono
+        />
+        <TextField
+          id={`${idPrefix}-subgroup`}
+          name="subgroup"
+          label="分组"
+          defaultValue={draft?.subgroup ?? ""}
+          description="跟着这个 key，例如 官方、中转"
         />
       </Cluster>
       <Cluster title="连接">
@@ -495,18 +526,32 @@ export function ConnectionFields({
                 <Checkbox id={`${idPrefix}-model-${encodeURIComponent(name)}`} checked={on} onCheckedChange={(value) => toggle(name, value === true)} aria-label={name} />
                 <label htmlFor={`${idPrefix}-model-${encodeURIComponent(name)}`} className="min-w-0 flex-1 cursor-pointer font-mono text-xs wrap-anywhere">{name}</label>
                 {on ? (
-                  <Switch
-                    checked={enabled.get(name) !== false}
-                    onCheckedChange={(value) => setEnabled((current) => new Map(current).set(name, value))}
-                    aria-label={`${name} 启用`}
-                  />
+                  <>
+                    <NativeSelect
+                      aria-label={`${name} 模板`}
+                      value={chosenTemplate(name)}
+                      size="sm"
+                      className="w-36 shrink-0"
+                      onChange={(event) => setTemplate(name, event.target.value)}
+                    >
+                      <NativeSelectOption value="">不使用模板</NativeSelectOption>
+                      {templateOptions.map((template) => (
+                        <NativeSelectOption key={template.id} value={template.id}>{template.name}</NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                    <Switch
+                      checked={enabled.get(name) !== false}
+                      onCheckedChange={(value) => setEnabled((current) => new Map(current).set(name, value))}
+                      aria-label={`${name} 启用`}
+                    />
+                  </>
                 ) : null}
               </div>
             );
           })}
         </div>
         <FieldDescription>
-          已选模型始终显示。仅需暂停检测时，请关闭右侧开关。取消勾选并保存将删除模型及其检测历史。
+          已选模型始终显示，旁边可以选择同类型的请求模板。仅需暂停检测时，请关闭右侧开关。取消勾选并保存将删除模型及其检测历史。
         </FieldDescription>
       </Cluster>
       <Cluster title="状态">
@@ -538,43 +583,6 @@ export function ConnectionFields({
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-}
-
-export function ModelFields({
-  idPrefix,
-  draft,
-  templates,
-}: {
-  idPrefix: string;
-  draft: { type: string; model: string; templateId: string | null } | null;
-  templates: TemplateChoice[];
-}) {
-  const templateOptions: (readonly [string, string])[] = [
-    ["", "无"],
-    ...templates.map((template) => [template.id, template.name] as const),
-  ];
-  if (draft?.templateId && !templateOptions.some(([value]) => value === draft.templateId)) {
-    templateOptions.push([draft.templateId, draft.templateId]);
-  }
-  return (
-    <FieldGroup>
-      <ChoiceField
-        id={`${idPrefix}-type`}
-        name="type"
-        label="类型"
-        defaultValue={draft?.type ?? "openai"}
-        options={withCurrent(PROVIDERS, draft?.type)}
-      />
-      <TextField id={`${idPrefix}-model`} name="model" label="模型名" defaultValue={draft?.model ?? ""} mono required />
-      <ChoiceField
-        id={`${idPrefix}-template`}
-        name="templateId"
-        label="模板"
-        defaultValue={draft?.templateId ?? ""}
-        options={templateOptions}
-      />
-    </FieldGroup>
   );
 }
 

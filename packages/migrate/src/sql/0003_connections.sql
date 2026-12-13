@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS check_connections (
   endpoint text NOT NULL,
   api_key text NOT NULL,
   group_name text,
+  subgroup text,
   enabled boolean NOT NULL DEFAULT true,
   is_maintenance boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),

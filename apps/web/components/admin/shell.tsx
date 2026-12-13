@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Activity01Icon,
   Add01Icon,
-  CpuIcon,
   DashboardBrowsingIcon,
   Logout01Icon,
   Notification01Icon,
@@ -60,7 +59,6 @@ import {
 
 const ICONS = {
   configs: Activity01Icon,
-  models: CpuIcon,
   templates: SourceCodeIcon,
   groups: UserGroupIcon,
   notifications: Notification01Icon,

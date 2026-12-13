@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 function savedText(saved: string): string {
   if (saved.startsWith("delete-") || saved === "batch-delete-connections") return "已删除";
   if (saved === "batch-update-connections" || saved === "batch-set-enabled") return "已批量更新连接";
+  if (saved === "import-templates" || saved === "import-template-bundle") return "已导入模板";
   return "已保存";
 }
 

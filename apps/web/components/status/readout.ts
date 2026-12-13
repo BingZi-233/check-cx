@@ -15,7 +15,13 @@ export interface FleetTick {
   silent: boolean;
 }
 
-export const UNGROUPED = "__ungrouped__";
+export const UNGROUPED = "";
+
+export function groupPath(key: string) {
+  if (!key) return "/group/__ungrouped__";
+  const segment = key === "__ungrouped__" || key === "." || key === ".." || key.startsWith("~") ? `~${key}` : key;
+  return `/group/${encodeURIComponent(segment)}`;
+}
 
 export const STATUS_ORDER: HealthStatus[] = [
   "operational",
@@ -65,19 +71,17 @@ const stamp = new Intl.DateTimeFormat("zh-CN", {
   hour12: false,
 });
 
-const scoreFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
-
 export function statusOf(row: BoardRow): HealthStatus {
   if (row.isMaintenance) return "maintenance";
   return row.latest?.status ?? "error";
 }
 
 export function groupKey(name: string | null): string {
-  return name && name.trim() ? name : UNGROUPED;
+  return name?.trim() || UNGROUPED;
 }
 
 export function groupLabel(name: string | null): string {
-  return name && name.trim() ? name : "未分组";
+  return name?.trim() || "未分组";
 }
 
 export function rowDomId(configId: string): string {
@@ -127,11 +131,6 @@ export function formatPct(value: number | null): string {
   return `${value.toFixed(2)}%`;
 }
 
-export function formatScore(value: number | null): string {
-  if (value == null) return "—";
-  return scoreFormat.format(value);
-}
-
 export function formatClock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
@@ -171,6 +170,17 @@ export function meanAvailability(rows: BoardRow[], period: TrendPeriod): number 
   if (values.length === 0) return null;
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   return Math.round(mean * 100) / 100;
+}
+
+export function groupMetrics(rows: BoardRow[], period: TrendPeriod) {
+  const samples = rows.map((row) => row.statistics.avgLatencyMs)
+    .filter((value): value is number => value != null && Number.isFinite(value) && value > 0);
+  return {
+    ...summarize(rows),
+    availability: meanAvailability(rows, period),
+    latency: samples.length ? samples.reduce((sum, value) => sum + value, 0) / samples.length : null,
+    latest: latestCheckedAt(rows),
+  };
 }
 
 export function summarize(rows: BoardRow[]) {

@@ -3,7 +3,6 @@ import {
   connectionNameFromConfigs,
   emptyAvailability,
   inferApiStyle,
-  intelligenceFromBuckets,
   isProviderType,
   monitoredModelName,
   normalizeBaseURL,
@@ -12,11 +11,8 @@ import {
   type TimelinePoint,
   statisticsFromTimeline,
 } from "@check-cx/domain";
-import { getSql } from "./client.ts";
-import { loadAvailabilityCounts, loadIntelligenceBuckets } from "./history.ts";
+import { availabilityFromCounts, ensureMonthRange, getSql, loadAvailabilityCounts } from "@check-cx/db";
 import { migrate } from "./migrate.ts";
-import { ensureMonthRange } from "./partitions.ts";
-import { availabilityFromCounts } from "./snapshots.ts";
 
 const sourceUrl = process.env.SOURCE_DATABASE_URL;
 const sourceSchema = process.env.SOURCE_SCHEMA || "public";
@@ -105,6 +101,7 @@ type PreparedConfig = {
   type: ProviderType;
   model_id: string;
   model: string;
+  template_id: string | null;
   endpoint: string;
   api_style: ApiStyle;
   api_key: string;
@@ -131,7 +128,7 @@ async function copyConfigs(): Promise<{ configs: number; connections: number; co
     return { configs: 0, connections: 0, configIds };
   }
   const rows = await source.unsafe(
-    `SELECT c.id, c.name, c.type::text AS type, c.model_id, m.model, c.endpoint, c.api_key, COALESCE(c.enabled, true) AS enabled, COALESCE(c.is_maintenance, false) AS is_maintenance, c.group_name, c.created_at, c.updated_at FROM ${sourceSchema}.check_configs c JOIN ${sourceSchema}.check_models m ON m.id = c.model_id`,
+    `SELECT c.id, c.name, c.type::text AS type, c.model_id, m.model, m.template_id, c.endpoint, c.api_key, COALESCE(c.enabled, true) AS enabled, COALESCE(c.is_maintenance, false) AS is_maintenance, c.group_name, c.created_at, c.updated_at FROM ${sourceSchema}.check_configs c JOIN ${sourceSchema}.check_models m ON m.id = c.model_id`,
   );
   const prepared: PreparedConfig[] = rows.map((row) => {
     const type = String(row.type ?? "");
@@ -150,6 +147,7 @@ async function copyConfigs(): Promise<{ configs: number; connections: number; co
       type,
       model_id: String(row.model_id),
       model: String(row.model ?? ""),
+      template_id: row.template_id == null || row.template_id === "" ? null : String(row.template_id),
       endpoint,
       api_style: style,
       api_key: String(row.api_key ?? ""),
@@ -213,6 +211,7 @@ async function copyConfigs(): Promise<{ configs: number; connections: number; co
         id: row.id,
         connection_id: connectionId,
         model_id: row.model_id,
+        template_id: row.template_id,
         enabled: row.enabled,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -227,7 +226,7 @@ async function copyConfigs(): Promise<{ configs: number; connections: number; co
   }
   for (let index = 0; index < configRows.length; index += size) {
     const slice = configRows.slice(index, index + size);
-    await target`INSERT INTO ${target("check_configs")} ${target(slice, "id", "connection_id", "model_id", "enabled", "created_at", "updated_at")} ON CONFLICT DO NOTHING`;
+    await target`INSERT INTO ${target("check_configs")} ${target(slice, "id", "connection_id", "model_id", "template_id", "enabled", "created_at", "updated_at")} ON CONFLICT DO NOTHING`;
   }
   return { configs: configRows.length, connections: connectionRows.length, configIds };
 }
@@ -280,13 +279,13 @@ async function rebuildSnapshots(): Promise<void> {
     await target`
       INSERT INTO check_snapshots (
         config_id, name, type, model, group_name, endpoint, enabled, is_maintenance,
-        latest, timeline, statistics, availability, intelligence, updated_at
+        latest, timeline, statistics, availability, updated_at
       ) VALUES (
         ${config.id}, ${displayName}, ${config.type}, ${config.model}, ${config.group_name},
         ${config.endpoint}, ${config.enabled}, ${config.is_maintenance},
         ${asJson(latest)}, ${asJson(timeline)},
         ${asJson(statisticsFromTimeline(timeline))}, ${asJson(emptyAvailability())},
-        NULL, now()
+        now()
       )
       ON CONFLICT (config_id) DO UPDATE SET
         name = EXCLUDED.name,
@@ -310,20 +309,6 @@ async function rebuildSnapshots(): Promise<void> {
       WHERE config_id = ${row.configId}
     `;
   }
-
-  const grouped = new Map<string, Array<{ difficulty: number; samples: number; passed: number }>>();
-  for (const bucket of await loadIntelligenceBuckets()) {
-    const list = grouped.get(bucket.configId) ?? [];
-    list.push(bucket);
-    grouped.set(bucket.configId, list);
-  }
-  for (const [configId, list] of grouped) {
-    await target`
-      UPDATE check_snapshots
-      SET intelligence = ${asJson(intelligenceFromBuckets(list))}
-      WHERE config_id = ${configId}
-    `;
-  }
 }
 
 async function main(): Promise<void> {
@@ -335,8 +320,8 @@ async function main(): Promise<void> {
   );
   const models = await copyRows(
     "check_models",
-    ["id", "type", "model", "template_id", "created_at", "updated_at"],
-    `SELECT id, type::text AS type, model, template_id, created_at, updated_at FROM ${sourceSchema}.check_models`,
+    ["id", "type", "model", "created_at", "updated_at"],
+    `SELECT id, type::text AS type, model, created_at, updated_at FROM ${sourceSchema}.check_models`,
   );
   const imported = await copyConfigs();
   const history = await copyPartitioned(
@@ -347,7 +332,6 @@ async function main(): Promise<void> {
   const challenges = await copyPartitioned("check_challenges", [
     "id",
     "config_id",
-    "difficulty",
     "category",
     "expected_answer",
     "response_excerpt",

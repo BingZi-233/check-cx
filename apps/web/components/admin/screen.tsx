@@ -3,7 +3,6 @@ import {
   listAdminUsers,
   listConnections,
   listGroups,
-  listModels,
   listNotifications,
   listTemplates,
 } from "@check-cx/db";
@@ -12,7 +11,6 @@ import { AdminFeedback } from "@/components/admin/feedback";
 import {
   ConnectionFields,
   GroupFields,
-  ModelFields,
   NotificationFields,
   TemplateFields,
   UserFields,
@@ -21,7 +19,6 @@ import {
   AdminDenied,
   ConnectionList,
   GroupList,
-  ModelList,
   NotificationList,
   SectionHeading,
   SettingsForm,
@@ -49,9 +46,8 @@ export async function AdminScreen({
   const current: AdminSectionId = isAdminSection(section) ? section : "configs";
   const meta = sectionMeta(current);
   const admin = actor.role === "admin";
-  const [templates, models, connections, groups, notifications, users, settings, site] = await Promise.all([
+  const [templates, connections, groups, notifications, users, settings, site] = await Promise.all([
     listTemplates(),
-    listModels(),
     listConnections(),
     listGroups(),
     listNotifications(),
@@ -69,16 +65,16 @@ export async function AdminScreen({
     maskedKey: maskKey(connection.apiKey),
     enabled: connection.enabled,
     isMaintenance: connection.isMaintenance,
-    groupName: connection.groupName,
-    models: connection.models.map((model) => ({ name: model.model, enabled: model.enabled })),
+    groupName: connection.groupName?.trim() || null,
+    subgroup: connection.subgroup,
+    models: connection.models.map((model) => ({ name: model.model, enabled: model.enabled, templateId: model.templateId })),
   }));
-  const modelRefs = connections.flatMap((connection) => connection.models.map((model) => ({ modelId: model.modelId })));
+  const templateRefs = connections.flatMap((connection) => connection.models.map((model) => ({ templateId: model.templateId })));
   const groupRefs = connections.map((connection) => ({ groupName: connection.groupName }));
   const allowed = current === "configs" || admin;
-  const templateChoices = templates.map((template) => ({ id: template.id, name: template.name }));
+  const templateChoices = templates.map((template) => ({ id: template.id, name: template.name, type: template.type }));
   const counts: Record<AdminSectionId, number | null> = {
     configs: visibleConnections.length,
-    models: models.length,
     templates: templates.length,
     groups: groups.length,
     notifications: notifications.length,
@@ -87,7 +83,7 @@ export async function AdminScreen({
     settings: null,
   };
   const items: AdminNavItem[] = (admin
-    ? (["configs", "models", "templates", "groups", "notifications", "users", "site", "settings"] as const)
+    ? (["configs", "templates", "groups", "notifications", "users", "site", "settings"] as const)
     : (["configs"] as const)
   ).map((id) => ({
     id,
@@ -119,7 +115,6 @@ export async function AdminScreen({
           <>
             <SectionHeading title={meta.label} description={meta.description} stats={statsLine(current, {
               connections: visibleConnections,
-              models,
               templates,
               groups,
               notifications,
@@ -128,12 +123,9 @@ export async function AdminScreen({
               siteTitle: site.title,
             })} />
             {current === "configs" ? (
-              <ConnectionList connections={connectionRows} fallbackGroup={actor.groupName} action={meta.create} />
+              <ConnectionList connections={connectionRows} templates={templateChoices} fallbackGroup={actor.groupName} action={meta.create} />
             ) : null}
-            {current === "models" ? (
-              <ModelList models={models} templates={templateChoices} configs={modelRefs} action={meta.create} />
-            ) : null}
-            {current === "templates" ? <TemplateList templates={templates} action={meta.create} /> : null}
+            {current === "templates" ? <TemplateList templates={templates} refs={templateRefs} action={meta.create} /> : null}
             {current === "groups" ? <GroupList groups={groups} configs={groupRefs} action={meta.create} /> : null}
             {current === "notifications" ? <NotificationList notices={notifications} action={meta.create} /> : null}
             {current === "users" ? <UserList users={users} action={meta.create} /> : null}
@@ -166,11 +158,10 @@ export async function AdminScreen({
 
 function createFields(
   section: AdminSectionId,
-  templates: { id: string; name: string }[],
+  templates: { id: string; name: string; type: string }[],
   groupName: string | null,
 ) {
-  if (section === "configs") return <ConnectionFields idPrefix="connection-new" draft={null} fallbackGroup={groupName} />;
-  if (section === "models") return <ModelFields idPrefix="model-new" draft={null} templates={templates} />;
+  if (section === "configs") return <ConnectionFields idPrefix="connection-new" draft={null} templates={templates} fallbackGroup={groupName} />;
   if (section === "templates") return <TemplateFields idPrefix="template-new" draft={null} />;
   if (section === "groups") return <GroupFields idPrefix="group-new" draft={null} />;
   if (section === "notifications") return <NotificationFields idPrefix="notice-new" draft={null} />;
@@ -182,7 +173,6 @@ function statsLine(
   section: AdminSectionId,
   data: {
     connections: { enabled: boolean; isMaintenance: boolean; models: unknown[] }[];
-    models: unknown[];
     templates: unknown[];
     groups: unknown[];
     notifications: { isActive: boolean }[];
@@ -197,7 +187,6 @@ function statsLine(
     const models = data.connections.reduce((sum, connection) => sum + connection.models.length, 0);
     return `${data.connections.length} 条 · 启用 ${enabled} · 维护 ${maintenance} · 模型 ${models}`;
   }
-  if (section === "models") return `${data.models.length} 条`;
   if (section === "templates") return `${data.templates.length} 条`;
   if (section === "groups") return `${data.groups.length} 个`;
   if (section === "notifications") {
