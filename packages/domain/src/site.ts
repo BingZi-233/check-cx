@@ -49,17 +49,7 @@ function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
 }
 
 function isWebp(bytes: Uint8Array): boolean {
-  return (
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  );
+  return startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes.subarray(8), [0x57, 0x45, 0x42, 0x50]);
 }
 
 function isSvg(bytes: Uint8Array): boolean {
@@ -108,29 +98,27 @@ export function acceptSiteImage(bytes: Uint8Array, declaredMime: string): SiteIm
   return sniffed;
 }
 
-export function parseSiteTitle(input: string): string {
+function siteText(input: string, label: string, max: number, required = false): string {
   const value = input.trim();
-  if (!value) throw new Error("站点标题不能为空");
-  if (chars(value) > SITE_TITLE_MAX) throw new Error(`站点标题不能超过 ${SITE_TITLE_MAX} 个字符`);
+  if (required && !value) throw new Error(`${label}不能为空`);
+  if (chars(value) > max) throw new Error(`${label}不能超过 ${max} 个字符`);
   return value;
+}
+
+export function parseSiteTitle(input: string): string {
+  return siteText(input, "站点标题", SITE_TITLE_MAX, true);
 }
 
 export function parseSiteDescription(input: string): string {
-  const value = input.trim();
-  if (chars(value) > SITE_DESCRIPTION_MAX) throw new Error(`站点描述不能超过 ${SITE_DESCRIPTION_MAX} 个字符`);
-  return value;
+  return siteText(input, "站点描述", SITE_DESCRIPTION_MAX);
 }
 
 export function parseSiteFooterText(input: string): string {
-  const value = input.trim();
-  if (chars(value) > SITE_FOOTER_TEXT_MAX) throw new Error(`页脚文字不能超过 ${SITE_FOOTER_TEXT_MAX} 个字符`);
-  return value;
+  return siteText(input, "页脚文字", SITE_FOOTER_TEXT_MAX);
 }
 
 export function parsePublicHttpUrl(input: string, label: string): string {
-  const trimmed = input.trim();
-  if (!trimmed) throw new Error(`${label}不能为空`);
-  if (chars(trimmed) > SITE_URL_MAX) throw new Error(`${label}不能超过 ${SITE_URL_MAX} 个字符`);
+  const trimmed = siteText(input, label, SITE_URL_MAX, true);
   let url: URL;
   try {
     url = new URL(trimmed);

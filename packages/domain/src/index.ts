@@ -97,23 +97,30 @@ export function pollIntervalLabel(seconds: number): string {
   return `${seconds} 秒`;
 }
 
+export const RUNTIME_LIMITS = {
+  pollIntervalSeconds: { min: 15, max: 600 },
+  concurrency: { min: 1, max: 50 },
+  retentionDays: { min: 7, max: 365 },
+  officialStatusIntervalSeconds: { min: 60, max: 3600 },
+} as const;
+
 export function clampPollIntervalSeconds(value: number): number {
-  return clamp(value, DEFAULT_POLL_INTERVAL_SECONDS, 15, 600);
+  return clamp(value, DEFAULT_POLL_INTERVAL_SECONDS, RUNTIME_LIMITS.pollIntervalSeconds);
 }
 
 export function clampConcurrency(value: number): number {
-  return clamp(value, DEFAULT_CONCURRENCY, 1, 50);
+  return clamp(value, DEFAULT_CONCURRENCY, RUNTIME_LIMITS.concurrency);
 }
 
 export function clampRetentionDays(value: number): number {
-  return clamp(value, DEFAULT_RETENTION_DAYS, 7, 365);
+  return clamp(value, DEFAULT_RETENTION_DAYS, RUNTIME_LIMITS.retentionDays);
 }
 
 export function clampOfficialIntervalSeconds(value: number): number {
-  return clamp(value, DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS, 60, 3600);
+  return clamp(value, DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS, RUNTIME_LIMITS.officialStatusIntervalSeconds);
 }
 
-function clamp(value: number, fallback: number, min: number, max: number): number {
+function clamp(value: number, fallback: number, { min, max }: { min: number; max: number }): number {
   return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
 }
 
@@ -162,49 +169,30 @@ export function presentPoint(point: TimelinePoint, isMaintenance: boolean): Time
 export function summarizeProviders(
   providers: Array<Pick<ProviderStatus, "latest">>,
 ): StatusSummary {
-  let operational = 0;
-  let degraded = 0;
-  let failed = 0;
-  let validationFailed = 0;
-  let maintenance = 0;
-  const latencies: number[] = [];
-
-  for (const provider of providers) {
-    if (!provider.latest) continue;
-    switch (provider.latest.status) {
-      case "operational":
-        operational += 1;
-        break;
-      case "degraded":
-        degraded += 1;
-        break;
-      case "failed":
-        failed += 1;
-        break;
-      case "validation_failed":
-        validationFailed += 1;
-        break;
-      case "maintenance":
-        maintenance += 1;
-        break;
-      default:
-        break;
-    }
-    if (provider.latest.latencyMs !== null) latencies.push(provider.latest.latencyMs);
-  }
-
-  return {
+  const summary: StatusSummary = {
     total: providers.length,
-    operational,
-    degraded,
-    failed,
-    validationFailed,
-    maintenance,
-    avgLatencyMs:
-      latencies.length > 0
-        ? Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length)
-        : null,
+    operational: 0,
+    degraded: 0,
+    failed: 0,
+    validationFailed: 0,
+    maintenance: 0,
+    avgLatencyMs: null,
   };
+  let sum = 0;
+  let count = 0;
+  for (const { latest } of providers) {
+    if (!latest) continue;
+    const { status, latencyMs } = latest;
+    if (status === "validation_failed") summary.validationFailed++;
+    else if (status === "operational" || status === "degraded" || status === "failed" || status === "maintenance") {
+      summary[status]++;
+    }
+    if (latencyMs === null) continue;
+    sum += latencyMs;
+    count++;
+  }
+  summary.avgLatencyMs = count ? Math.round(sum / count) : null;
+  return summary;
 }
 
 export function availabilityPct(operationalCount: number, totalChecks: number): number | null {

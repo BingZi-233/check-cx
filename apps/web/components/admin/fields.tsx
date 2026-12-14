@@ -104,19 +104,7 @@ function SwitchField({ id, name, label, description, defaultChecked = false }: F
   );
 }
 
-export function UnitField({
-  id,
-  name,
-  label,
-  unit,
-  defaultValue,
-  min,
-  max,
-  description,
-}: {
-  id: string;
-  name: string;
-  label: string;
+export function UnitField({ label, unit, description, ...input }: FieldProps & {
   unit: string;
   defaultValue: number;
   min: number;
@@ -124,26 +112,14 @@ export function UnitField({
   description: string;
 }) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <FieldFrame id={input.id} label={label} description={description}>
       <InputGroup>
-        <InputGroupInput
-          id={id}
-          name={name}
-          type="number"
-          inputMode="numeric"
-          min={min}
-          max={max}
-          defaultValue={defaultValue}
-          required
-          className="font-mono"
-        />
+        <InputGroupInput {...input} type="number" inputMode="numeric" required className="font-mono" />
         <InputGroupAddon align="inline-end">
           <InputGroupText className="font-mono">{unit}</InputGroupText>
         </InputGroupAddon>
       </InputGroup>
-      <FieldDescription>{description}</FieldDescription>
-    </Field>
+    </FieldFrame>
   );
 }
 

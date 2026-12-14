@@ -1,3 +1,4 @@
+import { RUNTIME_LIMITS } from "@check-cx/domain";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -172,6 +173,29 @@ function EmptyRecords({
   );
 }
 
+function EditCell({ kind, title, deleteName = title, ...props }: {
+  kind: "template" | "group" | "notification" | "user";
+  title: string;
+  recordId: string;
+  description: string;
+  deleteName?: string;
+  deleteDescription: string;
+  children: ReactNode;
+}) {
+  return (
+    <TableCell className={cn(cellClass, "text-right")}>
+      <RecordSheet
+        {...props}
+        trigger={<EditButton />}
+        title={title}
+        op={`save-${kind}`}
+        deleteOp={`delete-${kind}`}
+        deleteTitle={`删除「${deleteName}」？`}
+      />
+    </TableCell>
+  );
+}
+
 function EditButton() {
   return (
     <Button type="button" variant="ghost" size="sm">编辑</Button>
@@ -293,28 +317,22 @@ export function TemplateList({
               <TableCell className={cn(monoClass, "hidden md:table-cell")}>{keyCount(template.requestHeader)}</TableCell>
               <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{keyCount(template.metadata)}</TableCell>
               <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{useCount.get(template.id) ?? 0}</TableCell>
-              <TableCell className={cn(cellClass, "text-right")}>
-                <RecordSheet
-                  trigger={<EditButton />}
-                  title={template.name}
-                  description="保存后，引用它的连接模型在下一轮检查使用新的请求头和 metadata。"
-                  op="save-template"
-                  recordId={template.id}
-                  deleteOp="delete-template"
-                  deleteTitle={`删除「${template.name}」？`}
-                  deleteDescription="引用它的连接模型将不再使用模板。"
-                >
-                  <TemplateFields
-                    idPrefix={`template-${template.id}`}
-                    draft={{
-                      name: template.name,
-                      type: template.type,
-                      requestHeader: jsonText(template.requestHeader),
-                      metadata: jsonText(template.metadata),
-                    }}
-                  />
-                </RecordSheet>
-              </TableCell>
+              <EditCell kind="template"
+                title={template.name}
+                description="保存后，引用它的连接模型在下一轮检查使用新的请求头和 metadata。"
+                recordId={template.id}
+                deleteDescription="引用它的连接模型将不再使用模板。"
+              >
+                <TemplateFields
+                  idPrefix={`template-${template.id}`}
+                  draft={{
+                    name: template.name,
+                    type: template.type,
+                    requestHeader: jsonText(template.requestHeader),
+                    metadata: jsonText(template.metadata),
+                  }}
+                />
+              </EditCell>
             </TableRow>
           ))}
         </RecordTable>
@@ -365,27 +383,21 @@ export function GroupList({
               )}
             </TableCell>
             <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{count}</TableCell>
-            <TableCell className={cn(cellClass, "text-right")}>
-              <RecordSheet
-                trigger={<EditButton />}
-                title={group.groupName}
-                description="分组名改了之后，连接和成员账号不会自动跟着改。"
-                op="save-group"
-                recordId={group.id}
-                deleteOp="delete-group"
-                deleteTitle={`删除「${group.groupName}」？`}
-                deleteDescription="删除后，这个分组不再出现在面板上。连接上的分组名会留着。"
-              >
-                <GroupFields
-                  idPrefix={`group-${group.id}`}
-                  draft={{
-                    groupName: group.groupName,
-                    websiteUrl: group.websiteUrl ?? "",
-                    tags: group.tags,
-                  }}
-                />
-              </RecordSheet>
-            </TableCell>
+            <EditCell kind="group"
+              title={group.groupName}
+              description="分组名改了之后，连接和成员账号不会自动跟着改。"
+              recordId={group.id}
+              deleteDescription="删除后，这个分组不再出现在面板上。连接上的分组名会留着。"
+            >
+              <GroupFields
+                idPrefix={`group-${group.id}`}
+                draft={{
+                  groupName: group.groupName,
+                  websiteUrl: group.websiteUrl ?? "",
+                  tags: group.tags,
+                }}
+              />
+            </EditCell>
           </TableRow>
         );
       })}
@@ -416,23 +428,18 @@ export function NotificationList({ notices, action }: { notices: NoticeRow[]; ac
             <TableCell className={cn(cellClass, "hidden sm:table-cell")}>
               <PenMark tone={notice.isActive ? "operational" : "muted"}>{notice.isActive ? "显示" : "隐藏"}</PenMark>
             </TableCell>
-            <TableCell className={cn(cellClass, "text-right")}>
-              <RecordSheet
-                trigger={<EditButton />}
-                title={noticeLabel(notice.level)}
-                description="内容按 Markdown 显示在面板上。"
-                op="save-notification"
-                recordId={notice.id}
-                deleteOp="delete-notification"
-                deleteTitle={`删除「${text.slice(0, 24) || "通知"}」？`}
-                deleteDescription="删除后，这条通知不再出现在面板上。"
-              >
-                <NotificationFields
-                  idPrefix={`notice-${notice.id}`}
-                  draft={{ message: notice.message, level: notice.level, isActive: notice.isActive }}
-                />
-              </RecordSheet>
-            </TableCell>
+            <EditCell kind="notification"
+              title={noticeLabel(notice.level)}
+              description="内容按 Markdown 显示在面板上。"
+              recordId={notice.id}
+              deleteName={text.slice(0, 24) || "通知"}
+              deleteDescription="删除后，这条通知不再出现在面板上。"
+            >
+              <NotificationFields
+                idPrefix={`notice-${notice.id}`}
+                draft={{ message: notice.message, level: notice.level, isActive: notice.isActive }}
+              />
+            </EditCell>
           </TableRow>
         );
       })}
@@ -466,26 +473,20 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
             <TableCell className={cn(cellClass, "hidden sm:table-cell")}>
               <PenMark tone={user.isActive ? "operational" : "muted"}>{user.isActive ? "启用" : "停用"}</PenMark>
             </TableCell>
-            <TableCell className={cn(cellClass, "text-right")}>
-              <RecordSheet
-                trigger={<EditButton />}
-                title={user.email}
-                description="被邀请的是管理员。邮箱需要和 GitHub 账号的主邮箱一致。"
-                op="save-user"
-                recordId={user.id}
-                deleteOp="delete-user"
-                deleteTitle={`删除「${user.email}」？`}
-                deleteDescription="删除后，这个邮箱不能再进入管理后台。"
-              >
-                <UserFields
-                  idPrefix={`user-${user.id}`}
-                  draft={{
-                    email: user.email,
-                    isActive: user.isActive,
-                  }}
-                />
-              </RecordSheet>
-            </TableCell>
+            <EditCell kind="user"
+              title={user.email}
+              description="被邀请的是管理员。邮箱需要和 GitHub 账号的主邮箱一致。"
+              recordId={user.id}
+              deleteDescription="删除后，这个邮箱不能再进入管理后台。"
+            >
+              <UserFields
+                idPrefix={`user-${user.id}`}
+                draft={{
+                  email: user.email,
+                  isActive: user.isActive,
+                }}
+              />
+            </EditCell>
           </TableRow>
         );
       })}
@@ -494,10 +495,10 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
 }
 
 const numericSettings = [
-  { id: "settings-poll", name: "pollIntervalSeconds", label: "检测间隔", unit: "秒", min: 15, max: 600, hint: "两次探测之间的等待" },
-  { id: "settings-concurrency", name: "concurrency", label: "并发", unit: "个", min: 1, max: 50, hint: "同时进行的检查数" },
-  { id: "settings-retention", name: "retentionDays", label: "保留", unit: "天", min: 7, max: 365, hint: "检查记录保留多久" },
-  { id: "settings-official", name: "officialStatusIntervalSeconds", label: "官方状态间隔", unit: "秒", min: 60, max: 3600, hint: "拉取官方状态的间隔" },
+  { id: "settings-poll", name: "pollIntervalSeconds", label: "检测间隔", unit: "秒", ...RUNTIME_LIMITS.pollIntervalSeconds, hint: "两次探测之间的等待" },
+  { id: "settings-concurrency", name: "concurrency", label: "并发", unit: "个", ...RUNTIME_LIMITS.concurrency, hint: "同时进行的检查数" },
+  { id: "settings-retention", name: "retentionDays", label: "保留", unit: "天", ...RUNTIME_LIMITS.retentionDays, hint: "检查记录保留多久" },
+  { id: "settings-official", name: "officialStatusIntervalSeconds", label: "官方状态间隔", unit: "秒", ...RUNTIME_LIMITS.officialStatusIntervalSeconds, hint: "拉取官方状态的间隔" },
 ] as const;
 
 export function SettingsForm({ settings }: {

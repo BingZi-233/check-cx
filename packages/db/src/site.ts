@@ -31,16 +31,11 @@ export interface SiteSettingsWrite {
   favicon: SiteAssetWrite;
 }
 
-export interface SiteSettings {
-  title: string;
-  description: string;
+export interface SiteSettings extends Omit<SiteSettingsWrite, "logo" | "favicon"> {
   logoUrl: string | null;
   hasLogo: boolean;
   faviconUrl: string | null;
   hasFavicon: boolean;
-  footerText: string;
-  footerLinks: SiteFooterLink[];
-  themeColor: string | null;
   updatedAt: Date;
 }
 
@@ -135,33 +130,20 @@ export async function readSiteAsset(kind: "logo" | "favicon"): Promise<SiteAsset
   return { data: Buffer.from(row.data, "hex"), mime: row.mime, updatedAt: asDate(row.updated_at) };
 }
 
-interface BoundAsset {
-  mode: "keep" | "clear" | "url" | "upload";
-  url: string | null;
-  hex: string;
-  mime: string | null;
-}
-
-function bindAsset(asset: SiteAssetWrite, label: string): BoundAsset {
-  if (asset.mode === "keep" || asset.mode === "clear") {
-    return { mode: asset.mode, url: null, hex: "", mime: null };
+function bindAsset(asset: SiteAssetWrite, label: string) {
+  if (asset.mode === "upload") {
+    const mime = acceptSiteImage(asset.data, asset.mime);
+    return { mode: asset.mode, url: null, hex: Buffer.from(asset.data).toString("hex"), mime };
   }
-  if (asset.mode === "url") {
-    return { mode: "url", url: parsePublicHttpUrl(asset.url, label), hex: "", mime: null };
-  }
-  const mime = acceptSiteImage(asset.data, asset.mime);
-  return { mode: "upload", url: null, hex: Buffer.from(asset.data).toString("hex"), mime };
+  const url = asset.mode === "url" ? parsePublicHttpUrl(asset.url, label) : null;
+  return { mode: asset.mode, url, hex: "", mime: null };
 }
 
 export async function saveSiteSettings(next: SiteSettingsWrite): Promise<void> {
   const title = parseSiteTitle(next.title);
   const description = parseSiteDescription(next.description);
   const footerText = parseSiteFooterText(next.footerText);
-  const footerLinks = parseFooterLinks(next.footerLinks).map((link) => ({
-    text: link.text,
-    url: link.url,
-    iconUrl: link.iconUrl,
-  }));
+  const footerLinks = parseFooterLinks(next.footerLinks);
   const themeColor = next.themeColor ? parseThemeColor(next.themeColor) : null;
   const logo = bindAsset(next.logo, "Logo 链接");
   const favicon = bindAsset(next.favicon, "Favicon 链接");

@@ -194,33 +194,29 @@
   letter-spacing: -0.02em;
 }
 
-.scale-label {
-  font-family: var(--font-mono), var(--font-cjk), ui-monospace, monospace;
-  font-size: 0.6875rem;
-  line-height: 1.2;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-variation-settings: "wdth" 87.5;
-  font-variant-numeric: tabular-nums;
-}
-
-.axis-label {
-  font-family: var(--font-mono), var(--font-cjk), ui-monospace, monospace;
-  font-size: 0.6875rem;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  text-transform: none;
-  font-variation-settings: "wdth" 87.5;
-  font-variant-numeric: tabular-nums;
-}
-
+.scale-label,
+.axis-label,
 .login-kicker {
   font-family: var(--font-mono), var(--font-cjk), ui-monospace, monospace;
   font-size: 0.6875rem;
   line-height: 1.2;
+  font-variation-settings: "wdth" 87.5;
+}
+
+.scale-label,
+.axis-label {
+  font-variant-numeric: tabular-nums;
+}
+
+.axis-label {
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.scale-label,
+.login-kicker {
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  font-variation-settings: "wdth" 87.5;
 }
 
 .login-display {
