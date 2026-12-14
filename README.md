@@ -91,8 +91,6 @@ pnpm dev
 pnpm worker
 ```
 
-To import an existing Supabase database, set `SOURCE_DATABASE_URL` and `DATABASE_URL`, then run `pnpm migrate:supabase`. Primary keys are preserved. Supabase Auth user ids are not.
-
 ## Admin
 
 Connections, templates, groups, notifications, invites, and runtime settings live at `/admin`. Each checked model on a connection can use its own request template. Members can manage only their own group.

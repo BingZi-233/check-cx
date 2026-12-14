@@ -48,16 +48,6 @@ docker compose up -d --build
 
 访问统计走 Cloudflare Web Analytics，不入库。管理后台「访问」按 Cloudflare 还能查到的范围展示，大约六个月；单次查询按大约 90 天拆开。超过约 7 天的数字是抽样估计。API 令牌只放在服务端。
 
-## 从旧库迁入
-
-旧库仍是 Supabase 使用的 Postgres 时：
-
-```bash
-SOURCE_DATABASE_URL=postgres://... DATABASE_URL=postgres://... pnpm migrate:supabase
-```
-
-脚本保持配置、历史和挑战的主键，不迁移 Supabase Auth 的用户 id。用户下次用 GitHub 登录时按邮箱重新绑定。
-
 ## 对外接口
 
 `GET /api/v1/status?group=&model=` 的字段与迁移前一致。数据来自快照，并用快照版本生成 ETag。

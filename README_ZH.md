@@ -91,8 +91,6 @@ pnpm dev
 pnpm worker
 ```
 
-已有旧 Supabase 库时，用 `SOURCE_DATABASE_URL` 和 `DATABASE_URL` 运行 `pnpm migrate:supabase`。主键会保留，Supabase Auth 的用户 id 不会迁移。
-
 ## 管理后台
 
 连接、模板、分组、通知、邀请用户和运行设置都在 `/admin`。每条连接上勾选的模型可以各自选用请求模板。成员只能管理自己的分组。
