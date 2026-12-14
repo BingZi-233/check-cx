@@ -423,3 +423,26 @@ export { templatesFromCatalog } from "./catalog-import.ts";
 export type { CatalogTemplate } from "./catalog-import.ts";
 export { templateBundle, templatesFromBundle } from "./template-bundle.ts";
 export type { TemplateBundleItem } from "./template-bundle.ts";
+export {
+  DEFAULT_VISIT_LIMITS,
+  VISIT_CHUNK_DAYS,
+  VISIT_OFFSET_MINUTES,
+  VISIT_PERIODS,
+  VISIT_RANK_LIMIT,
+  addISODays,
+  chartVisitDays,
+  clampVisitDays,
+  fillVisitDays,
+  isPublicVisitPath,
+  mergeVisitSlices,
+  parseVisitPeriod,
+  readGraphqlError,
+  readVisitLimits,
+  readVisitSlice,
+  splitInclusiveDates,
+  visitPeriodDays,
+  zonedISODate,
+} from "./visits.ts";
+export type { VisitDay, VisitPeriod, VisitQueryLimits, VisitRank, VisitSlice } from "./visits.ts";
+export { analyticsSiteForHost, analyticsSites } from "./analytics-sites.ts";
+export type { AnalyticsBeaconSite } from "./analytics-sites.ts";

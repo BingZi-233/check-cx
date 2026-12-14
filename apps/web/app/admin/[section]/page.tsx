@@ -16,6 +16,17 @@ export default async function AdminPage({
   const actor = await resolveActor(new Headers(await headers()));
   if (!actor) redirect("/admin/login");
   const { section } = await params;
-  const notice = readNotice(await searchParams);
-  return <AdminScreen actor={actor} section={section} saved={notice.saved} error={notice.error} keep={notice.keep} />;
+  const search = await searchParams;
+  const notice = readNotice(search);
+  const visitPeriod = Array.isArray(search.visitPeriod) ? search.visitPeriod[0] : search.visitPeriod;
+  return (
+    <AdminScreen
+      actor={actor}
+      section={section}
+      saved={notice.saved}
+      error={notice.error}
+      keep={notice.keep}
+      visitPeriod={visitPeriod}
+    />
+  );
 }

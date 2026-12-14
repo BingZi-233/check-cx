@@ -38,6 +38,15 @@ export const ADMIN_SECTIONS = [
     saveOp: "save-notification",
   },
   {
+    id: "visits",
+    label: "访问",
+    description: "公开页面的浏览量、来源、地区和设备，数据来自 Cloudflare Web Analytics。已配置的域名会加总。大约可查六个月，超过约 7 天的数字是抽样估计。",
+    create: "",
+    createTitle: "",
+    createDescription: "",
+    saveOp: "",
+  },
+  {
     id: "users",
     label: "用户",
     description: "邮箱需要和 GitHub 账号的主邮箱一致。",

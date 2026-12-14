@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "tsx src/cli.ts",
+    "test": "node --experimental-strip-types --test src/*.test.ts",
     "migrate:supabase": "tsx src/migrate-from-supabase.ts"
   },
   "dependencies": {

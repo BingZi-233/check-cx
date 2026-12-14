@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Activity01Icon,
   Add01Icon,
+  Analytics01Icon,
   DashboardBrowsingIcon,
   Logout01Icon,
   Notification01Icon,
@@ -62,6 +63,7 @@ const ICONS = {
   templates: SourceCodeIcon,
   groups: UserGroupIcon,
   notifications: Notification01Icon,
+  visits: Analytics01Icon,
   users: UserMultipleIcon,
   site: Globe02Icon,
   settings: SlidersHorizontalIcon,

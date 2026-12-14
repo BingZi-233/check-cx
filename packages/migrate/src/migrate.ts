@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSql } from "@check-cx/db";
+import { parseInitialAdminEmail } from "./initial-admin.ts";
 
 const MIGRATIONS = ["0001_init", "0002_base_url", "0003_connections", "0004_site_settings", "0005_remove_intelligence", "0006_connection_subgroup", "0007_config_template"];
 const MIGRATION_LOCK_ID = 7481903216054321n;
@@ -36,6 +37,16 @@ export async function migrate(): Promise<void> {
         for (const statement of parts) await tx.unsafe(statement);
         await tx`INSERT INTO schema_migrations (id) VALUES (${id}) ON CONFLICT (id) DO NOTHING`;
       });
+    }
+    const email = parseInitialAdminEmail(process.env.INITIAL_ADMIN_EMAIL);
+    if (email) {
+      const inserted = await sql<{ email: string }[]>`
+        INSERT INTO admin_users (email, role, is_active)
+        VALUES (${email}, 'admin', true)
+        ON CONFLICT (email) DO NOTHING
+        RETURNING email
+      `;
+      if (inserted.length > 0) console.log(`[migrate] 已邀请初始管理员 ${email}`);
     }
   } finally {
     try {

@@ -6,7 +6,7 @@ import {
   listNotifications,
   listTemplates,
 } from "@check-cx/db";
-import type { Actor } from "@check-cx/domain";
+import { parseVisitPeriod, type Actor } from "@check-cx/domain";
 import { AdminFeedback } from "@/components/admin/feedback";
 import {
   ConnectionFields,
@@ -26,6 +26,8 @@ import {
   UserList,
 } from "@/components/admin/lists";
 import { SiteForm } from "@/components/admin/site-form";
+import { VisitPanel } from "@/components/admin/visits";
+import { loadVisitReport } from "@/lib/cloudflare-analytics";
 import { readSite } from "@/lib/site";
 import { isAdminSection, maskKey, sectionMeta, type AdminSectionId } from "@/components/admin/meta";
 import { AdminShell, type AdminNavItem } from "@/components/admin/shell";
@@ -36,17 +38,20 @@ export async function AdminScreen({
   saved,
   error,
   keep = "",
+  visitPeriod,
 }: {
   actor: Actor;
   section: string;
   saved?: string;
   error?: string;
   keep?: string;
+  visitPeriod?: string;
 }) {
   const current: AdminSectionId = isAdminSection(section) ? section : "configs";
   const meta = sectionMeta(current);
   const admin = actor.role === "admin";
-  const [templates, connections, groups, notifications, users, settings, site] = await Promise.all([
+  const period = parseVisitPeriod(visitPeriod);
+  const [templates, connections, groups, notifications, users, settings, site, visitReport] = await Promise.all([
     listTemplates(),
     listConnections(),
     listGroups(),
@@ -54,6 +59,7 @@ export async function AdminScreen({
     admin ? listAdminUsers() : Promise.resolve([]),
     getRuntimeSettings(),
     readSite(),
+    current === "visits" && admin ? loadVisitReport(period) : Promise.resolve(null),
   ]);
   const visibleConnections = connections.filter((connection) => admin || connection.groupName === actor.groupName);
   const connectionRows = visibleConnections.map((connection) => ({
@@ -79,11 +85,12 @@ export async function AdminScreen({
     groups: groups.length,
     notifications: notifications.length,
     users: users.length,
+    visits: null,
     site: null,
     settings: null,
   };
   const items: AdminNavItem[] = (admin
-    ? (["configs", "templates", "groups", "notifications", "users", "site", "settings"] as const)
+    ? (["configs", "templates", "groups", "notifications", "visits", "users", "site", "settings"] as const)
     : (["configs"] as const)
   ).map((id) => ({
     id,
@@ -113,15 +120,19 @@ export async function AdminScreen({
       >
         {allowed ? (
           <>
-            <SectionHeading title={meta.label} description={meta.description} stats={statsLine(current, {
-              connections: visibleConnections,
-              templates,
-              groups,
-              notifications,
-              users,
-              settings,
-              siteTitle: site.title,
-            })} />
+            <SectionHeading title={meta.label} description={meta.description} stats={current === "visits"
+              ? visitReport?.status === "ready"
+                ? `${visitReport.start} – ${visitReport.end}`
+                : "Cloudflare"
+              : statsLine(current, {
+                connections: visibleConnections,
+                templates,
+                groups,
+                notifications,
+                users,
+                settings,
+                siteTitle: site.title,
+              })} />
             {current === "configs" ? (
               <ConnectionList connections={connectionRows} templates={templateChoices} fallbackGroup={actor.groupName} action={meta.create} />
             ) : null}
@@ -129,6 +140,7 @@ export async function AdminScreen({
             {current === "groups" ? <GroupList groups={groups} configs={groupRefs} action={meta.create} /> : null}
             {current === "notifications" ? <NotificationList notices={notifications} action={meta.create} /> : null}
             {current === "users" ? <UserList users={users} action={meta.create} /> : null}
+            {current === "visits" && visitReport ? <VisitPanel period={period} report={visitReport} /> : null}
             {current === "site" ? (
               <SiteForm
                 site={{
