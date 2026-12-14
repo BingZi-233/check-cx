@@ -51,6 +51,24 @@ function Panel({ children }: { children: ReactNode }) {
   return <Card className="gap-0 py-0">{children}</Card>;
 }
 
+function RecordTable({ columns, children }: { columns: [string, string?][]; children: ReactNode }) {
+  return (
+    <Panel>
+      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
+        <TableHeader>
+          <TableRow>
+            {columns.map(([label, style]) => (
+              <TableHead key={label} className={cn(headClass, style)}>{label}</TableHead>
+            ))}
+            <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>{children}</TableBody>
+      </Table>
+    </Panel>
+  );
+}
+
 function PenMark({
   tone,
   children,
@@ -261,53 +279,45 @@ export function TemplateList({
       {templates.length === 0 ? (
         <EmptyRecords icon={SourceCodeIcon} title="还没有模板" description="新建之后可以挂到连接里已勾选的同类型模型上，也可以从下方导入。" action={action} />
       ) : (
-        <Panel>
-          <Table className="min-w-72 table-fixed md:min-w-[34rem]">
-            <TableHeader>
-              <TableRow>
-                <TableHead className={headClass}>名称</TableHead>
-                <TableHead className={cn(headClass, "w-28")}>类型</TableHead>
-                <TableHead className={cn(headClass, "hidden w-24 md:table-cell")}>请求头</TableHead>
-                <TableHead className={cn(headClass, "hidden w-24 sm:table-cell")}>元数据</TableHead>
-                <TableHead className={cn(headClass, "hidden w-16 sm:table-cell")}>引用</TableHead>
-                <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {templates.map((template) => (
-                <TableRow key={template.id}>
-                  <TableCell className={cn(nameClass, "truncate")} title={template.name}>{template.name}</TableCell>
-                  <TableCell className={monoClass}>{template.type}</TableCell>
-                  <TableCell className={cn(monoClass, "hidden md:table-cell")}>{keyCount(template.requestHeader)}</TableCell>
-                  <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{keyCount(template.metadata)}</TableCell>
-                  <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{useCount.get(template.id) ?? 0}</TableCell>
-                  <TableCell className={cn(cellClass, "text-right")}>
-                    <RecordSheet
-                      trigger={<EditButton />}
-                      title={template.name}
-                      description="保存后，引用它的连接模型在下一轮检查使用新的请求头和 metadata。"
-                      op="save-template"
-                      recordId={template.id}
-                      deleteOp="delete-template"
-                      deleteTitle={`删除「${template.name}」？`}
-                      deleteDescription="引用它的连接模型将不再使用模板。"
-                    >
-                      <TemplateFields
-                        idPrefix={`template-${template.id}`}
-                        draft={{
-                          name: template.name,
-                          type: template.type,
-                          requestHeader: jsonText(template.requestHeader),
-                          metadata: jsonText(template.metadata),
-                        }}
-                      />
-                    </RecordSheet>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Panel>
+        <RecordTable columns={[
+          ["名称"],
+          ["类型", "w-28"],
+          ["请求头", "hidden w-24 md:table-cell"],
+          ["元数据", "hidden w-24 sm:table-cell"],
+          ["引用", "hidden w-16 sm:table-cell"],
+        ]}>
+          {templates.map((template) => (
+            <TableRow key={template.id}>
+              <TableCell className={cn(nameClass, "truncate")} title={template.name}>{template.name}</TableCell>
+              <TableCell className={monoClass}>{template.type}</TableCell>
+              <TableCell className={cn(monoClass, "hidden md:table-cell")}>{keyCount(template.requestHeader)}</TableCell>
+              <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{keyCount(template.metadata)}</TableCell>
+              <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{useCount.get(template.id) ?? 0}</TableCell>
+              <TableCell className={cn(cellClass, "text-right")}>
+                <RecordSheet
+                  trigger={<EditButton />}
+                  title={template.name}
+                  description="保存后，引用它的连接模型在下一轮检查使用新的请求头和 metadata。"
+                  op="save-template"
+                  recordId={template.id}
+                  deleteOp="delete-template"
+                  deleteTitle={`删除「${template.name}」？`}
+                  deleteDescription="引用它的连接模型将不再使用模板。"
+                >
+                  <TemplateFields
+                    idPrefix={`template-${template.id}`}
+                    draft={{
+                      name: template.name,
+                      type: template.type,
+                      requestHeader: jsonText(template.requestHeader),
+                      metadata: jsonText(template.metadata),
+                    }}
+                  />
+                </RecordSheet>
+              </TableCell>
+            </TableRow>
+          ))}
+        </RecordTable>
       )}
       <TemplateTransfer />
     </div>
@@ -329,65 +339,57 @@ export function GroupList({
     );
   }
   return (
-    <Panel>
-      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
-        <TableHeader>
-          <TableRow>
-            <TableHead className={headClass}>分组名</TableHead>
-            <TableHead className={cn(headClass, "hidden md:table-cell")}>网站</TableHead>
-            <TableHead className={cn(headClass, "hidden lg:table-cell")}>标签</TableHead>
-            <TableHead className={cn(headClass, "hidden w-24 sm:table-cell")}>连接</TableHead>
-            <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
+    <RecordTable columns={[
+      ["分组名"],
+      ["网站", "hidden md:table-cell"],
+      ["标签", "hidden lg:table-cell"],
+      ["连接", "hidden w-24 sm:table-cell"],
+    ]}>
+      {groups.map((group) => {
+        const tags = splitTags(group.tags);
+        const site = siteLabel(group.websiteUrl);
+        const count = configs.filter((config) => config.groupName === group.groupName).length;
+        return (
+          <TableRow key={group.id}>
+            <TableCell className={cn(nameClass, "truncate")} title={group.groupName}>{group.groupName}</TableCell>
+            <TableCell className={cn(monoClass, "hidden truncate md:table-cell")} title={group.websiteUrl ?? site}>
+              {site}
+            </TableCell>
+            <TableCell className={cn(cellClass, "hidden lg:table-cell")}>
+              {tags.length === 0 ? "—" : (
+                <span className="flex flex-wrap gap-1">
+                  {tags.map((tag) => (
+                    <Badge key={tag} variant="outline">{tag}</Badge>
+                  ))}
+                </span>
+              )}
+            </TableCell>
+            <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{count}</TableCell>
+            <TableCell className={cn(cellClass, "text-right")}>
+              <RecordSheet
+                trigger={<EditButton />}
+                title={group.groupName}
+                description="分组名改了之后，连接和成员账号不会自动跟着改。"
+                op="save-group"
+                recordId={group.id}
+                deleteOp="delete-group"
+                deleteTitle={`删除「${group.groupName}」？`}
+                deleteDescription="删除后，这个分组不再出现在面板上。连接上的分组名会留着。"
+              >
+                <GroupFields
+                  idPrefix={`group-${group.id}`}
+                  draft={{
+                    groupName: group.groupName,
+                    websiteUrl: group.websiteUrl ?? "",
+                    tags: group.tags,
+                  }}
+                />
+              </RecordSheet>
+            </TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {groups.map((group) => {
-            const tags = splitTags(group.tags);
-            const site = siteLabel(group.websiteUrl);
-            const count = configs.filter((config) => config.groupName === group.groupName).length;
-            return (
-              <TableRow key={group.id}>
-                <TableCell className={cn(nameClass, "truncate")} title={group.groupName}>{group.groupName}</TableCell>
-                <TableCell className={cn(monoClass, "hidden truncate md:table-cell")} title={group.websiteUrl ?? site}>
-                  {site}
-                </TableCell>
-                <TableCell className={cn(cellClass, "hidden lg:table-cell")}>
-                  {tags.length === 0 ? "—" : (
-                    <span className="flex flex-wrap gap-1">
-                      {tags.map((tag) => (
-                        <Badge key={tag} variant="outline">{tag}</Badge>
-                      ))}
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{count}</TableCell>
-                <TableCell className={cn(cellClass, "text-right")}>
-                  <RecordSheet
-                    trigger={<EditButton />}
-                    title={group.groupName}
-                    description="分组名改了之后，连接和成员账号不会自动跟着改。"
-                    op="save-group"
-                    recordId={group.id}
-                    deleteOp="delete-group"
-                    deleteTitle={`删除「${group.groupName}」？`}
-                    deleteDescription="删除后，这个分组不再出现在面板上。连接上的分组名会留着。"
-                  >
-                    <GroupFields
-                      idPrefix={`group-${group.id}`}
-                      draft={{
-                        groupName: group.groupName,
-                        websiteUrl: group.websiteUrl ?? "",
-                        tags: group.tags,
-                      }}
-                    />
-                  </RecordSheet>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </Panel>
+        );
+      })}
+    </RecordTable>
   );
 }
 
@@ -398,51 +400,43 @@ export function NotificationList({ notices, action }: { notices: NoticeRow[]; ac
     );
   }
   return (
-    <Panel>
-      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
-        <TableHeader>
-          <TableRow>
-            <TableHead className={cn(headClass, "w-24")}>级别</TableHead>
-            <TableHead className={headClass}>内容</TableHead>
-            <TableHead className={cn(headClass, "hidden w-24 sm:table-cell")}>显示</TableHead>
-            <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
+    <RecordTable columns={[
+      ["级别", "w-24"],
+      ["内容"],
+      ["显示", "hidden w-24 sm:table-cell"],
+    ]}>
+      {notices.map((notice) => {
+        const text = summary(notice.message);
+        return (
+          <TableRow key={notice.id}>
+            <TableCell className={cellClass}>
+              <PenMark tone={noticeTone(notice.level)}>{noticeLabel(notice.level)}</PenMark>
+            </TableCell>
+            <TableCell className={cn(nameClass, "truncate")} title={notice.message}>{text || "—"}</TableCell>
+            <TableCell className={cn(cellClass, "hidden sm:table-cell")}>
+              <PenMark tone={notice.isActive ? "operational" : "muted"}>{notice.isActive ? "显示" : "隐藏"}</PenMark>
+            </TableCell>
+            <TableCell className={cn(cellClass, "text-right")}>
+              <RecordSheet
+                trigger={<EditButton />}
+                title={noticeLabel(notice.level)}
+                description="内容按 Markdown 显示在面板上。"
+                op="save-notification"
+                recordId={notice.id}
+                deleteOp="delete-notification"
+                deleteTitle={`删除「${text.slice(0, 24) || "通知"}」？`}
+                deleteDescription="删除后，这条通知不再出现在面板上。"
+              >
+                <NotificationFields
+                  idPrefix={`notice-${notice.id}`}
+                  draft={{ message: notice.message, level: notice.level, isActive: notice.isActive }}
+                />
+              </RecordSheet>
+            </TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {notices.map((notice) => {
-            const text = summary(notice.message);
-            return (
-              <TableRow key={notice.id}>
-                <TableCell className={cellClass}>
-                  <PenMark tone={noticeTone(notice.level)}>{noticeLabel(notice.level)}</PenMark>
-                </TableCell>
-                <TableCell className={cn(nameClass, "truncate")} title={notice.message}>{text || "—"}</TableCell>
-                <TableCell className={cn(cellClass, "hidden sm:table-cell")}>
-                  <PenMark tone={notice.isActive ? "operational" : "muted"}>{notice.isActive ? "显示" : "隐藏"}</PenMark>
-                </TableCell>
-                <TableCell className={cn(cellClass, "text-right")}>
-                  <RecordSheet
-                    trigger={<EditButton />}
-                    title={noticeLabel(notice.level)}
-                    description="内容按 Markdown 显示在面板上。"
-                    op="save-notification"
-                    recordId={notice.id}
-                    deleteOp="delete-notification"
-                    deleteTitle={`删除「${text.slice(0, 24) || "通知"}」？`}
-                    deleteDescription="删除后，这条通知不再出现在面板上。"
-                  >
-                    <NotificationFields
-                      idPrefix={`notice-${notice.id}`}
-                      draft={{ message: notice.message, level: notice.level, isActive: notice.isActive }}
-                    />
-                  </RecordSheet>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </Panel>
+        );
+      })}
+    </RecordTable>
   );
 }
 
@@ -453,57 +447,49 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
     );
   }
   return (
-    <Panel>
-      <Table className="min-w-72 table-fixed md:min-w-[34rem]">
-        <TableHeader>
-          <TableRow>
-            <TableHead className={headClass}>邮箱</TableHead>
-            <TableHead className={cn(headClass, "hidden w-24 sm:table-cell")}>状态</TableHead>
-            <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
+    <RecordTable columns={[
+      ["邮箱"],
+      ["状态", "hidden w-24 sm:table-cell"],
+    ]}>
+      {users.map((user) => {
+        const initial = user.email.trim().charAt(0).toUpperCase() || "?";
+        return (
+          <TableRow key={user.id}>
+            <TableCell className={cellClass}>
+              <span className="flex min-w-0 items-center gap-2">
+                <Avatar size="sm">
+                  <AvatarFallback className="font-mono">{initial}</AvatarFallback>
+                </Avatar>
+                <span className="truncate font-medium" title={user.email}>{user.email}</span>
+              </span>
+            </TableCell>
+            <TableCell className={cn(cellClass, "hidden sm:table-cell")}>
+              <PenMark tone={user.isActive ? "operational" : "muted"}>{user.isActive ? "启用" : "停用"}</PenMark>
+            </TableCell>
+            <TableCell className={cn(cellClass, "text-right")}>
+              <RecordSheet
+                trigger={<EditButton />}
+                title={user.email}
+                description="被邀请的是管理员。邮箱需要和 GitHub 账号的主邮箱一致。"
+                op="save-user"
+                recordId={user.id}
+                deleteOp="delete-user"
+                deleteTitle={`删除「${user.email}」？`}
+                deleteDescription="删除后，这个邮箱不能再进入管理后台。"
+              >
+                <UserFields
+                  idPrefix={`user-${user.id}`}
+                  draft={{
+                    email: user.email,
+                    isActive: user.isActive,
+                  }}
+                />
+              </RecordSheet>
+            </TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {users.map((user) => {
-            const initial = user.email.trim().charAt(0).toUpperCase() || "?";
-            return (
-              <TableRow key={user.id}>
-                <TableCell className={cellClass}>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Avatar size="sm">
-                      <AvatarFallback className="font-mono">{initial}</AvatarFallback>
-                    </Avatar>
-                    <span className="truncate font-medium" title={user.email}>{user.email}</span>
-                  </span>
-                </TableCell>
-                <TableCell className={cn(cellClass, "hidden sm:table-cell")}>
-                  <PenMark tone={user.isActive ? "operational" : "muted"}>{user.isActive ? "启用" : "停用"}</PenMark>
-                </TableCell>
-                <TableCell className={cn(cellClass, "text-right")}>
-                  <RecordSheet
-                    trigger={<EditButton />}
-                    title={user.email}
-                    description="被邀请的是管理员。邮箱需要和 GitHub 账号的主邮箱一致。"
-                    op="save-user"
-                    recordId={user.id}
-                    deleteOp="delete-user"
-                    deleteTitle={`删除「${user.email}」？`}
-                    deleteDescription="删除后，这个邮箱不能再进入管理后台。"
-                  >
-                    <UserFields
-                      idPrefix={`user-${user.id}`}
-                      draft={{
-                        email: user.email,
-                        isActive: user.isActive,
-                      }}
-                    />
-                  </RecordSheet>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </Panel>
+        );
+      })}
+    </RecordTable>
   );
 }
 

@@ -43,115 +43,56 @@ function Cluster({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function TextField({
-  id,
-  name,
-  label,
-  defaultValue = "",
-  type = "text",
-  description,
-  mono = false,
-  required = false,
-  autoComplete,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  defaultValue?: string;
+type FieldProps = { id: string; name: string; label: string; description?: string };
+type TextProps = FieldProps & { defaultValue?: string; mono?: boolean };
+
+function FieldFrame({ id, label, description, children }: Omit<FieldProps, "name"> & { children: ReactNode }) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {children}
+      {description ? <FieldDescription>{description}</FieldDescription> : null}
+    </Field>
+  );
+}
+
+function TextField({ label, description, mono, type = "text", defaultValue = "", ...input }: TextProps & {
   type?: string;
-  description?: string;
-  mono?: boolean;
   required?: boolean;
   autoComplete?: string;
 }) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        name={name}
-        type={type}
-        defaultValue={defaultValue}
-        required={required}
-        autoComplete={autoComplete}
-        className={mono ? "font-mono" : undefined}
-      />
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
-    </Field>
+    <FieldFrame id={input.id} label={label} description={description}>
+      <Input {...input} type={type} defaultValue={defaultValue} className={mono ? "font-mono" : undefined} />
+    </FieldFrame>
   );
 }
 
-function ChoiceField({
-  id,
-  name,
-  label,
-  defaultValue,
-  options,
-  description,
-}: {
-  id: string;
-  name: string;
-  label: string;
+function ChoiceField({ label, description, options, ...select }: FieldProps & {
   defaultValue?: string;
   options: readonly (readonly [string, string])[];
-  description?: string;
 }) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <NativeSelect id={id} name={name} defaultValue={defaultValue} className="w-full">
+    <FieldFrame id={select.id} label={label} description={description}>
+      <NativeSelect {...select} className="w-full">
         {options.map(([value, text]) => (
           <NativeSelectOption key={value || "empty"} value={value}>{text}</NativeSelectOption>
         ))}
       </NativeSelect>
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
-    </Field>
+    </FieldFrame>
   );
 }
 
-function AreaField({
-  id,
-  name,
-  label,
-  defaultValue = "",
-  description,
-  mono = false,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  defaultValue?: string;
-  description?: string;
-  mono?: boolean;
-}) {
+function AreaField({ label, description, mono, defaultValue = "", ...area }: TextProps) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Textarea
-        id={id}
-        name={name}
-        defaultValue={defaultValue}
-        spellCheck={mono ? false : undefined}
-        className={mono ? "min-h-32 font-mono" : "min-h-32"}
-      />
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
-    </Field>
+    <FieldFrame id={area.id} label={label} description={description}>
+      <Textarea {...area} defaultValue={defaultValue} spellCheck={mono ? false : undefined}
+        className={mono ? "min-h-32 font-mono" : "min-h-32"} />
+    </FieldFrame>
   );
 }
 
-function SwitchField({
-  id,
-  name,
-  label,
-  description,
-  defaultChecked = false,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  description?: string;
-  defaultChecked?: boolean;
-}) {
+function SwitchField({ id, name, label, description, defaultChecked = false }: FieldProps & { defaultChecked?: boolean }) {
   return (
     <Field orientation="horizontal">
       <Switch id={id} name={name} value="on" defaultChecked={defaultChecked} />

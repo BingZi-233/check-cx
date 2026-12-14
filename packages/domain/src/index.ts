@@ -133,55 +133,25 @@ export function emptyStatistics(): ProviderStatistics {
 
 /** 与现有 /api/v1/status 一致：error 与 maintenance 不进入分项计数。 */
 export function statisticsFromTimeline(items: TimelinePoint[]): ProviderStatistics {
-  if (items.length === 0) return emptyStatistics();
-
-  let operationalCount = 0;
-  let degradedCount = 0;
-  let failedCount = 0;
-  let validationFailedCount = 0;
-  const latencies: number[] = [];
-
-  for (const item of items) {
-    switch (item.status) {
-      case "operational":
-        operationalCount += 1;
-        break;
-      case "degraded":
-        degradedCount += 1;
-        break;
-      case "failed":
-        failedCount += 1;
-        break;
-      case "validation_failed":
-        validationFailedCount += 1;
-        break;
-      default:
-        break;
-    }
-    if (item.latencyMs !== null) latencies.push(item.latencyMs);
+  const stats = emptyStatistics();
+  stats.totalChecks = items.length;
+  if (!items.length) return stats;
+  let sum = 0;
+  let count = 0;
+  for (const { status, latencyMs } of items) {
+    if (status === "operational") stats.operationalCount++;
+    else if (status === "degraded") stats.degradedCount++;
+    else if (status === "failed") stats.failedCount++;
+    else if (status === "validation_failed") stats.validationFailedCount++;
+    if (latencyMs === null) continue;
+    count++;
+    sum += latencyMs;
+    stats.minLatencyMs = Math.min(stats.minLatencyMs ?? latencyMs, latencyMs);
+    stats.maxLatencyMs = Math.max(stats.maxLatencyMs ?? latencyMs, latencyMs);
   }
-
-  const successRate = Math.round(((operationalCount + degradedCount) / items.length) * 100 * 100) / 100;
-  let avgLatencyMs: number | null = null;
-  let minLatencyMs: number | null = null;
-  let maxLatencyMs: number | null = null;
-  if (latencies.length > 0) {
-    avgLatencyMs = Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length);
-    minLatencyMs = Math.min(...latencies);
-    maxLatencyMs = Math.max(...latencies);
-  }
-
-  return {
-    totalChecks: items.length,
-    operationalCount,
-    degradedCount,
-    failedCount,
-    validationFailedCount,
-    successRate,
-    avgLatencyMs,
-    minLatencyMs,
-    maxLatencyMs,
-  };
+  stats.successRate = Math.round(((stats.operationalCount + stats.degradedCount) / items.length) * 100 * 100) / 100;
+  stats.avgLatencyMs = count ? Math.round(sum / count) : null;
+  return stats;
 }
 
 export function presentPoint(point: TimelinePoint, isMaintenance: boolean): TimelinePoint {
@@ -386,13 +356,11 @@ function withoutModelSuffix(name: string, model: string): string {
 
 /** 同一连接的旧配置名：去掉「 / 模型」后若一致就用它，否则用第一条去掉后缀后的名称。调用方按创建时间排好序。 */
 export function connectionNameFromConfigs(rows: Array<{ name: string; model: string }>): string {
-  const labeled = rows
-    .map((row) => ({ raw: row.name.trim(), stripped: withoutModelSuffix(row.name, row.model) }))
-    .filter((row) => row.raw || row.stripped);
-  if (labeled.length === 0) return "";
-  const stripped = labeled.map((row) => row.stripped).filter(Boolean);
-  if (new Set(stripped).size === 1) return stripped[0] ?? labeled[0].raw;
-  return stripped[0] || labeled[0].raw;
+  for (const row of rows) {
+    const name = withoutModelSuffix(row.name, row.model);
+    if (name) return name;
+  }
+  return "";
 }
 
 /** 面板上一个被检测模型的显示名。 */
