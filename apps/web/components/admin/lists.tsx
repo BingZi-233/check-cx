@@ -493,6 +493,13 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
   );
 }
 
+const numericSettings = [
+  { id: "settings-poll", name: "pollIntervalSeconds", label: "检测间隔", unit: "秒", min: 15, max: 600, hint: "两次探测之间的等待" },
+  { id: "settings-concurrency", name: "concurrency", label: "并发", unit: "个", min: 1, max: 50, hint: "同时进行的检查数" },
+  { id: "settings-retention", name: "retentionDays", label: "保留", unit: "天", min: 7, max: 365, hint: "检查记录保留多久" },
+  { id: "settings-official", name: "officialStatusIntervalSeconds", label: "官方状态间隔", unit: "秒", min: 60, max: 3600, hint: "拉取官方状态的间隔" },
+] as const;
+
 export function SettingsForm({ settings }: {
   settings: {
     pollIntervalSeconds: number;
@@ -512,80 +519,29 @@ export function SettingsForm({ settings }: {
     <form id="admin-settings" action="/api/admin" method="post">
       <input type="hidden" name="op" value="save-settings" />
       <div className="columns-1 gap-3 md:columns-2 xl:columns-3">
-        <SettingCard>
-          <UnitField
-            id="settings-poll"
-            name="pollIntervalSeconds"
-            label="检测间隔"
-            unit="秒"
-            min={15}
-            max={600}
-            defaultValue={settings.pollIntervalSeconds}
-            description="两次探测之间的等待，允许 15–600 秒。"
-          />
-        </SettingCard>
-        <SettingCard>
-          <UnitField
-            id="settings-concurrency"
-            name="concurrency"
-            label="并发"
-            unit="个"
-            min={1}
-            max={50}
-            defaultValue={settings.concurrency}
-            description="同时进行的检查数，允许 1–50 个。"
-          />
-        </SettingCard>
-        <SettingCard>
-          <UnitField
-            id="settings-retention"
-            name="retentionDays"
-            label="保留"
-            unit="天"
-            min={7}
-            max={365}
-            defaultValue={settings.retentionDays}
-            description="检查记录保留多久，允许 7–365 天。"
-          />
-        </SettingCard>
-        <SettingCard>
-          <UnitField
-            id="settings-official"
-            name="officialStatusIntervalSeconds"
-            label="官方状态间隔"
-            unit="秒"
-            min={60}
-            max={3600}
-            defaultValue={settings.officialStatusIntervalSeconds}
-            description="拉取官方状态的间隔，允许 60–3600 秒。"
-          />
-        </SettingCard>
-        <SettingCard>
-          <Field>
-            <FieldLabel htmlFor="settings-analytics-host">主机名</FieldLabel>
-            <Input id="settings-analytics-host" name="cloudflareHost" defaultValue={settings.host} className="font-mono" autoComplete="off" />
-            <FieldDescription>公开页面用这个主机名的信标。子域名一并计入。</FieldDescription>
-          </Field>
-        </SettingCard>
-        <SettingCard>
-          <Field>
-            <FieldLabel htmlFor="settings-analytics-account">账号 ID</FieldLabel>
-            <Input id="settings-analytics-account" name="cloudflareAccountId" defaultValue={settings.accountId} className="font-mono" autoComplete="off" />
-          </Field>
-        </SettingCard>
-        <SettingCard>
-          <Field>
-            <FieldLabel htmlFor="settings-analytics-site">站点编号</FieldLabel>
-            <Input id="settings-analytics-site" name="cloudflareSiteTag" defaultValue={settings.siteTag} className="font-mono" autoComplete="off" />
-            <FieldDescription>Web Analytics 地址里的站点编号，不是信标 token。</FieldDescription>
-          </Field>
-        </SettingCard>
-        <SettingCard>
-          <Field>
-            <FieldLabel htmlFor="settings-analytics-beacon">信标 token</FieldLabel>
-            <Input id="settings-analytics-beacon" name="cloudflareBeaconToken" defaultValue={settings.beaconToken} className="font-mono" autoComplete="off" />
-          </Field>
-        </SettingCard>
+        {numericSettings.map(({ hint, ...field }) => (
+          <SettingCard key={field.name}>
+            <UnitField
+              {...field}
+              defaultValue={settings[field.name]}
+              description={`${hint}，允许 ${field.min}–${field.max} ${field.unit}。`}
+            />
+          </SettingCard>
+        ))}
+        {[
+          { id: "settings-analytics-host", name: "cloudflareHost", label: "主机名", value: settings.host, hint: "公开页面用这个主机名的信标。子域名一并计入。" },
+          { id: "settings-analytics-account", name: "cloudflareAccountId", label: "账号 ID", value: settings.accountId },
+          { id: "settings-analytics-site", name: "cloudflareSiteTag", label: "站点编号", value: settings.siteTag, hint: "Web Analytics 地址里的站点编号，不是信标 token。" },
+          { id: "settings-analytics-beacon", name: "cloudflareBeaconToken", label: "信标 token", value: settings.beaconToken },
+        ].map(({ id, name, label, value, hint }) => (
+          <SettingCard key={name}>
+            <Field>
+              <FieldLabel htmlFor={id}>{label}</FieldLabel>
+              <Input id={id} name={name} defaultValue={value} className="font-mono" autoComplete="off" />
+              {hint && <FieldDescription>{hint}</FieldDescription>}
+            </Field>
+          </SettingCard>
+        ))}
         <SettingCard>
           <Field>
             <FieldLabel htmlFor="settings-analytics-aliases">其他域名</FieldLabel>

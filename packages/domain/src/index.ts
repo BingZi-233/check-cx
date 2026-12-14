@@ -98,23 +98,23 @@ export function pollIntervalLabel(seconds: number): string {
 }
 
 export function clampPollIntervalSeconds(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_POLL_INTERVAL_SECONDS;
-  return Math.max(15, Math.min(600, Math.round(value)));
+  return clamp(value, DEFAULT_POLL_INTERVAL_SECONDS, 15, 600);
 }
 
 export function clampConcurrency(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_CONCURRENCY;
-  return Math.max(1, Math.min(50, Math.round(value)));
+  return clamp(value, DEFAULT_CONCURRENCY, 1, 50);
 }
 
 export function clampRetentionDays(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_RETENTION_DAYS;
-  return Math.max(7, Math.min(365, Math.round(value)));
+  return clamp(value, DEFAULT_RETENTION_DAYS, 7, 365);
 }
 
 export function clampOfficialIntervalSeconds(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS;
-  return Math.max(60, Math.min(3600, Math.round(value)));
+  return clamp(value, DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS, 60, 3600);
+}
+
+function clamp(value: number, fallback: number, min: number, max: number): number {
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
 }
 
 export function emptyStatistics(): ProviderStatistics {
