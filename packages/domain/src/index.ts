@@ -257,10 +257,10 @@ export interface RequestTemplateShape {
   metadata?: Record<string, unknown> | null;
 }
 
-export type ApiStyle = "chat" | "responses" | "native";
+export type ApiStyle = "openai-completions" | "openai-responses" | "chat" | "native";
 
 export const API_STYLES: Record<ProviderType, readonly ApiStyle[]> = {
-  openai: ["chat", "responses"],
+  openai: ["openai-completions", "openai-responses"],
   anthropic: ["native"],
   gemini: ["native", "chat"],
 };
@@ -318,12 +318,23 @@ export function isProviderType(value: string): value is ProviderType {
 }
 
 export function defaultApiStyle(type: ProviderType): ApiStyle {
-  if (type === "openai") return "chat";
+  if (type === "openai") return "openai-completions";
   return "native";
 }
 
+/** 旧数据里的 chat / responses 仍可读，保存时收成现在的协议名。 */
+export function canonicalApiStyle(type: ProviderType, style: string): ApiStyle | null {
+  if (type === "openai") {
+    if (style === "chat" || style === "openai-completions") return "openai-completions";
+    if (style === "responses" || style === "openai-responses") return "openai-responses";
+    return null;
+  }
+  if ((API_STYLES[type] as readonly string[]).includes(style)) return style as ApiStyle;
+  return null;
+}
+
 export function isApiStyleFor(type: ProviderType, style: string): style is ApiStyle {
-  return (API_STYLES[type] as readonly string[]).includes(style);
+  return canonicalApiStyle(type, style) !== null;
 }
 
 const LEGACY_ENDPOINT_SUFFIX =
@@ -332,7 +343,7 @@ const LEGACY_ENDPOINT_SUFFIX =
 /** 从旧的完整请求地址推断接口。已经是 baseURL 时不要再调用。 */
 export function inferApiStyle(type: ProviderType, endpoint: string): ApiStyle {
   const path = endpoint.trim().split(/[?#]/)[0].replace(/\/+$/, "");
-  if (type === "openai") return /\/responses$/.test(path) ? "responses" : "chat";
+  if (type === "openai") return /\/responses$/.test(path) ? "openai-responses" : "openai-completions";
   if (type === "anthropic") return "native";
   return /\/models\/[^/:]+:(?:generateContent|streamGenerateContent)$/.test(path) ? "native" : "chat";
 }

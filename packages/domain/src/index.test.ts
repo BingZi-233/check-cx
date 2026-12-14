@@ -4,6 +4,7 @@ import {
   acceptSiteImage,
   availabilityPct,
   canManageGroup,
+  canonicalApiStyle,
   connectionNameFromConfigs,
   DEFAULT_SITE_DESCRIPTION,
   DEFAULT_SITE_TITLE,
@@ -90,9 +91,13 @@ test("access and template type rules", () => {
 });
 
 test("api style defaults and allowed pairs", () => {
-  assert.equal(defaultApiStyle("openai"), "chat");
+  assert.equal(defaultApiStyle("openai"), "openai-completions");
   assert.equal(defaultApiStyle("anthropic"), "native");
   assert.equal(defaultApiStyle("gemini"), "native");
+  assert.equal(canonicalApiStyle("openai", "chat"), "openai-completions");
+  assert.equal(canonicalApiStyle("openai", "responses"), "openai-responses");
+  assert.equal(isApiStyleFor("openai", "openai-completions"), true);
+  assert.equal(isApiStyleFor("openai", "openai-responses"), true);
   assert.equal(isApiStyleFor("openai", "chat"), true);
   assert.equal(isApiStyleFor("openai", "responses"), true);
   assert.equal(isApiStyleFor("openai", "native"), false);
@@ -105,12 +110,12 @@ test("api style defaults and allowed pairs", () => {
 
 test("legacy endpoints infer api style and normalize to a base URL", () => {
   const samples: Array<[ProviderType, string, ApiStyle, string]> = [
-    ["openai", "https://api.openai.com/v1/chat/completions", "chat", "https://api.openai.com/v1"],
-    ["openai", "https://api.openai.com/v1/responses/", "responses", "https://api.openai.com/v1"],
+    ["openai", "https://api.openai.com/v1/chat/completions", "openai-completions", "https://api.openai.com/v1"],
+    ["openai", "https://api.openai.com/v1/responses/", "openai-responses", "https://api.openai.com/v1"],
     [
       "openai",
       "https://example.openai.azure.com/openai/deployments/gpt-4o/chat/completions?api-version=2024-08-01",
-      "chat",
+      "openai-completions",
       "https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01",
     ],
     ["anthropic", "https://api.anthropic.com/v1/messages", "native", "https://api.anthropic.com/v1"],

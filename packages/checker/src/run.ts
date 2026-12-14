@@ -115,7 +115,9 @@ function createModel(target: ResolvedCheckTarget) {
   const baseURL = providerBaseURL(endpoint);
   if (target.type === "openai") {
     const provider = createOpenAI({ apiKey: target.apiKey, baseURL, fetch: fetchImpl });
-    const model = target.apiStyle === "responses" ? provider.responses(modelId) : provider.chat(modelId);
+    const model = target.apiStyle === "openai-responses" || target.apiStyle === "responses"
+      ? provider.responses(modelId)
+      : provider.chat(modelId);
     return { model, reasoningEffort };
   }
   if (target.type === "anthropic") {

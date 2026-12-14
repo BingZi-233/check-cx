@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import {
+  canonicalApiStyle,
   isApiStyleFor,
   isProviderType,
   normalizeBaseURL,
@@ -122,8 +123,22 @@ function bundleModelNames(row: TemplateBundleItem): string[] {
   return slug ? [slug] : [];
 }
 
+function mergeCatalogHeaders(
+  current: Record<string, string> | null,
+  incoming: Record<string, string> | null,
+): Record<string, string> | null {
+  if (!incoming) return current;
+  return { ...(current ?? {}), ...incoming };
+}
+
 export async function importCatalogTemplates(
-  rows: Array<{ name: string; model: string; metadata: Record<string, unknown> }>,
+  rows: Array<{
+    name: string;
+    model: string;
+    type?: string;
+    requestHeader: Record<string, string> | null;
+    metadata: Record<string, unknown>;
+  }>,
 ): Promise<void> {
   if (rows.length === 0) throw new Error("文件里没有可导入的模型");
   const now = new Date();
@@ -140,15 +155,21 @@ export async function importCatalogTemplates(
       if (templateId) {
         await tx
           .update(checkRequestTemplates)
-          .set({ name: row.name, type: "openai", metadata: mergeCatalogMetadata(current?.metadata ?? null, row.metadata), updatedAt: now })
+          .set({
+            name: row.name,
+            type: row.type ?? "openai",
+            requestHeader: mergeCatalogHeaders(current?.requestHeader ?? null, row.requestHeader),
+            metadata: mergeCatalogMetadata(current?.metadata ?? null, row.metadata),
+            updatedAt: now,
+          })
           .where(eq(checkRequestTemplates.id, templateId));
       } else {
         const inserted = await tx
           .insert(checkRequestTemplates)
           .values({
             name: row.name,
-            type: "openai",
-            requestHeader: null,
+            type: row.type ?? "openai",
+            requestHeader: row.requestHeader,
             metadata: row.metadata,
             createdAt: now,
             updatedAt: now,
@@ -159,14 +180,14 @@ export async function importCatalogTemplates(
         templateBySlug.set(row.model, {
           id: templateId,
           name: row.name,
-          type: "openai",
-          requestHeader: null,
+          type: row.type ?? "openai",
+          requestHeader: row.requestHeader,
           metadata: row.metadata,
           createdAt: now,
           updatedAt: now,
         });
       }
-      await attachTemplate(tx, templateId, "openai", [row.model], now);
+      await attachTemplate(tx, templateId, row.type ?? "openai", [row.model], now);
     }
   });
   await touch();
@@ -290,8 +311,9 @@ async function ensureModel(db: QueryDb, type: ProviderType, model: string): Prom
 }
 
 function requireStyle(type: ProviderType, style: string): ApiStyle {
-  if (!isApiStyleFor(type, style)) throw new Error("接口与提供商类型不匹配");
-  return style;
+  const canonical = canonicalApiStyle(type, style);
+  if (!canonical) throw new Error("接口与提供商类型不匹配");
+  return canonical;
 }
 
 export type ConnectionModelInput = { name: string; enabled: boolean; templateId: string | null };
@@ -568,9 +590,9 @@ export async function upsertAdminUser(input: {
   isActive: boolean;
 }): Promise<void> {
   const email = input.email.trim().toLowerCase();
-  if (input.role === "member" && !input.groupName?.trim()) throw new Error("成员必须指定分组");
+  if (input.role !== "admin") throw new Error("只能邀请管理员");
   const now = new Date();
-  const groupName = input.role === "admin" ? input.groupName : input.groupName;
+  const groupName = input.groupName?.trim() || null;
   if (input.id) {
     await getDb()
       .update(adminUsers)

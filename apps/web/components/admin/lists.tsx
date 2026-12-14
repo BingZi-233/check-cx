@@ -19,7 +19,7 @@ import {
   UserFields,
   type TemplateChoice,
 } from "@/components/admin/fields";
-import { jsonText, noticeLabel, roleLabel, siteLabel, splitTags } from "@/components/admin/meta";
+import { jsonText, noticeLabel, siteLabel, splitTags } from "@/components/admin/meta";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/admin/submit-button";
@@ -233,8 +233,8 @@ function TemplateTransfer() {
             id="template-import"
             op="import-templates"
             title="导入模型目录"
-            description="Codex 导出的 JSON。可调用的模型写成模板，并挂到连接里已勾选的同名模型；推理档位写进 metadata。隐藏和不可调用的模型会跳过。"
-            hint="带推理档位的模型，连接接口请设为 Responses。"
+            description="Codex 导出的 JSON。可调用的模型写成模板，并挂到连接里已勾选的同名模型。请求与 Codex 相同，探活只在后面追加用户对话；模型说明用目录里的 instructions_template。隐藏和不可调用的模型会跳过。"
+            hint="带推理档位的模型，连接接口请设为 openai-responses。"
           />
         </div>
       </CardContent>
@@ -449,7 +449,7 @@ export function NotificationList({ notices, action }: { notices: NoticeRow[]; ac
 export function UserList({ users, action }: { users: UserRow[]; action: string }) {
   if (users.length === 0) {
     return (
-      <EmptyRecords icon={UserMultipleIcon} title="还没有用户" description="邀请邮箱之后才能登录管理后台。" action={action} />
+      <EmptyRecords icon={UserMultipleIcon} title="还没有管理员" description="邀请管理员之后，这个邮箱才能登录管理后台。" action={action} />
     );
   }
   return (
@@ -458,8 +458,6 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
         <TableHeader>
           <TableRow>
             <TableHead className={headClass}>邮箱</TableHead>
-            <TableHead className={cn(headClass, "hidden w-24 sm:table-cell")}>角色</TableHead>
-            <TableHead className={cn(headClass, "hidden md:table-cell")}>分组</TableHead>
             <TableHead className={cn(headClass, "hidden w-24 sm:table-cell")}>状态</TableHead>
             <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
           </TableRow>
@@ -478,19 +476,13 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
                   </span>
                 </TableCell>
                 <TableCell className={cn(cellClass, "hidden sm:table-cell")}>
-                  <Badge variant="outline">{roleLabel(user.role)}</Badge>
-                </TableCell>
-                <TableCell className={cn(monoClass, "hidden truncate md:table-cell")} title={user.groupName ?? ""}>
-                  {user.groupName ?? "—"}
-                </TableCell>
-                <TableCell className={cn(cellClass, "hidden sm:table-cell")}>
                   <PenMark tone={user.isActive ? "operational" : "muted"}>{user.isActive ? "启用" : "停用"}</PenMark>
                 </TableCell>
                 <TableCell className={cn(cellClass, "text-right")}>
                   <RecordSheet
                     trigger={<EditButton />}
                     title={user.email}
-                    description="邮箱需要和 GitHub 账号的主邮箱一致。"
+                    description="被邀请的是管理员。邮箱需要和 GitHub 账号的主邮箱一致。"
                     op="save-user"
                     recordId={user.id}
                     deleteOp="delete-user"
@@ -501,8 +493,6 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
                       idPrefix={`user-${user.id}`}
                       draft={{
                         email: user.email,
-                        role: user.role,
-                        groupName: user.groupName,
                         isActive: user.isActive,
                       }}
                     />

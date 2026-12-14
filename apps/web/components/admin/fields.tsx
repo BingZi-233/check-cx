@@ -21,8 +21,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { pullProviderModels } from "@/components/admin/pull-models";
-import { apiStyleOptions, LEVELS, PROVIDERS, ROLES } from "@/components/admin/meta";
-import { defaultApiStyle, isApiStyleFor, isProviderType, type ApiStyle, type ProviderType } from "@check-cx/domain";
+import { canonicalApiStyle, defaultApiStyle, isApiStyleFor, isProviderType, type ApiStyle, type ProviderType } from "@check-cx/domain";
+import { apiStyleOptions, LEVELS, PROVIDERS } from "@/components/admin/meta";
 
 function withCurrent(
   options: readonly (readonly [string, string])[],
@@ -213,7 +213,8 @@ function providerOf(value: string | undefined): ProviderType {
 }
 
 function styleOf(type: ProviderType, value: string | undefined): ApiStyle {
-  return value && isApiStyleFor(type, value) ? value : defaultApiStyle(type);
+  if (!value) return defaultApiStyle(type);
+  return canonicalApiStyle(type, value) ?? defaultApiStyle(type);
 }
 
 export type ConnectionDraft = {
@@ -307,7 +308,7 @@ export function ConnectionFields({
   function changeType(value: string) {
     if (!isProviderType(value)) return;
     setType(value);
-    setApiStyle((current) => (isApiStyleFor(value, current) ? current : defaultApiStyle(value)));
+    setApiStyle((current) => canonicalApiStyle(value, current) ?? defaultApiStyle(value));
     setFetched([]);
     setFetchError("");
   }
@@ -672,7 +673,7 @@ export function UserFields({
   draft,
 }: {
   idPrefix: string;
-  draft: { email: string; role: string; groupName: string | null; isActive: boolean } | null;
+  draft: { email: string; isActive: boolean } | null;
 }) {
   return (
     <FieldGroup>
@@ -684,21 +685,6 @@ export function UserFields({
         defaultValue={draft?.email ?? ""}
         required
         autoComplete="off"
-      />
-      <ChoiceField
-        id={`${idPrefix}-role`}
-        name="role"
-        label="角色"
-        defaultValue={draft?.role ?? "member"}
-        options={withCurrent(ROLES, draft?.role)}
-      />
-      <TextField
-        id={`${idPrefix}-group`}
-        name="groupName"
-        label="成员分组"
-        defaultValue={draft?.groupName ?? ""}
-        mono
-        description="成员只能管理这个分组里的连接。留空表示不绑定分组。"
       />
       <SwitchField
         id={`${idPrefix}-active`}

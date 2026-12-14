@@ -303,8 +303,9 @@ function BatchEditSheet({
                 <FieldLabel htmlFor="batch-edit-style">接口</FieldLabel>
                 <NativeSelect id="batch-edit-style" name="apiStyle" defaultValue="" className="w-full">
                   <NativeSelectOption value="">不修改</NativeSelectOption>
-                  <NativeSelectOption value="chat">Chat / OpenAI 兼容</NativeSelectOption>
-                  <NativeSelectOption value="responses">Responses</NativeSelectOption>
+                  <NativeSelectOption value="openai-completions">openai-completions</NativeSelectOption>
+                  <NativeSelectOption value="openai-responses">openai-responses</NativeSelectOption>
+                  <NativeSelectOption value="chat">openai-completions（Gemini）</NativeSelectOption>
                   <NativeSelectOption value="native">原生（Anthropic、Gemini）</NativeSelectOption>
                 </NativeSelect>
                 <FieldDescription>要和每条连接的类型匹配，否则整批不会保存。</FieldDescription>

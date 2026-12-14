@@ -259,13 +259,11 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
   }
   if (op === "delete-notification") return deleteNotification(text(form, "id"));
   if (op === "save-user") {
-    const role = text(form, "role");
-    if (role !== "admin" && role !== "member") throw new Error("角色无效");
     await upsertAdminUser({
       id: text(form, "id") || undefined,
       email: text(form, "email"),
-      role,
-      groupName: text(form, "groupName") || null,
+      role: "admin",
+      groupName: null,
       isActive: form.get("isActive") === "on",
     });
     return;
