@@ -12,6 +12,7 @@ import {
   listConnections,
   listTemplateModelNames,
   listTemplates,
+  getRuntimeSettings,
   saveRuntimeSettings,
   saveSiteSettings,
   upsertAdminUser,
@@ -271,23 +272,38 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
   }
   if (op === "delete-user") return deleteAdminUser(text(form, "id"));
   if (op === "save-settings") {
+    const current = await getRuntimeSettings();
+    const clearToken = form.get("clearCloudflareApiToken") === "on";
+    const typedToken = text(form, "cloudflareApiToken");
     await saveRuntimeSettings({
       pollIntervalSeconds: Number(text(form, "pollIntervalSeconds")),
       concurrency: Number(text(form, "concurrency")),
       retentionDays: Number(text(form, "retentionDays")),
       officialStatusIntervalSeconds: Number(text(form, "officialStatusIntervalSeconds")),
+      apiToken: clearToken ? "" : typedToken || current.apiToken,
+      accountId: text(form, "cloudflareAccountId"),
+      siteTag: text(form, "cloudflareSiteTag"),
+      beaconToken: text(form, "cloudflareBeaconToken"),
+      host: text(form, "cloudflareHost"),
+      aliases: text(form, "cloudflareAliases"),
+      cloudflareSeeded: true,
     });
     return;
   }
   if (op === "save-site") {
     const texts = form.getAll("footerLinkText").map((item) => String(item));
     const urls = form.getAll("footerLinkUrl").map((item) => String(item));
-    if (texts.length !== urls.length) throw new Error("页脚链接无效");
+    const icons = form.getAll("footerLinkIcon").map((item) => String(item));
+    if (texts.length !== urls.length || texts.length !== icons.length) throw new Error("页脚链接无效");
     await saveSiteSettings({
       title: parseSiteTitle(text(form, "title")),
       description: parseSiteDescription(text(form, "description")),
       footerText: parseSiteFooterText(text(form, "footerText")),
-      footerLinks: parseFooterLinks(texts.map((label, index) => ({ text: label, url: urls[index] ?? "" }))),
+      footerLinks: parseFooterLinks(texts.map((label, index) => ({
+        text: label,
+        url: urls[index] ?? "",
+        icon: icons[index] ?? "",
+      }))),
       themeColor: parseThemeColor(text(form, "themeColor")),
       logo: await readAsset(form, "logo", "Logo"),
       favicon: await readAsset(form, "favicon", "Favicon"),

@@ -46,7 +46,7 @@ docker compose up -d --build
 
 首个管理员用 `INITIAL_ADMIN_EMAIL` 写入。之后的邀请在管理后台维护，存在 `admin_users`。成员必须有 `group_name`，管理员可以为空。GitHub 账号邮箱必须与邀请邮箱一致。
 
-访问统计走 Cloudflare Web Analytics，不入库。管理后台「访问」按 Cloudflare 还能查到的范围展示，大约六个月；单次查询按大约 90 天拆开。超过约 7 天的数字是抽样估计。API 令牌只放在服务端。
+访问统计走 Cloudflare Web Analytics。下面这组变量只在第一次迁移时写入运行设置，之后在 `/admin/settings` 修改，再改环境变量不会覆盖。管理后台「访问」按 Cloudflare 还能查到的范围展示，大约六个月；单次查询按大约 90 天拆开。超过约 7 天的数字是抽样估计。只读令牌只放在服务端。
 
 ## 对外接口
 

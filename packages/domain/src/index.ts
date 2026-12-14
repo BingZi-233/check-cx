@@ -444,5 +444,5 @@ export {
   zonedISODate,
 } from "./visits.ts";
 export type { VisitDay, VisitPeriod, VisitQueryLimits, VisitRank, VisitSlice } from "./visits.ts";
-export { analyticsSiteForHost, analyticsSites } from "./analytics-sites.ts";
-export type { AnalyticsBeaconSite } from "./analytics-sites.ts";
+export { analyticsSiteForHost, analyticsSites, normalizeAnalyticsConfig, resolveAnalyticsConfig } from "./analytics-sites.ts";
+export type { AnalyticsBeaconSite, AnalyticsConfig } from "./analytics-sites.ts";

@@ -24,12 +24,12 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { RuntimeSettings } from "@check-cx/db";
 import type {
   listAdminUsers,
   listGroups,
@@ -95,7 +95,7 @@ export function SectionHeading({
 }: {
   title: string;
   description: string;
-  stats?: string;
+  stats?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -103,7 +103,7 @@ export function SectionHeading({
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      {stats ? <p className="shrink-0 font-mono text-xs text-muted-foreground">{stats}</p> : null}
+      {typeof stats === "string" ? <p className="shrink-0 font-mono text-xs text-muted-foreground">{stats}</p> : stats}
     </div>
   );
 }
@@ -517,62 +517,130 @@ export function UserList({ users, action }: { users: UserRow[]; action: string }
   );
 }
 
-export function SettingsForm({ settings }: { settings: RuntimeSettings }) {
+export function SettingsForm({ settings }: {
+  settings: {
+    pollIntervalSeconds: number;
+    concurrency: number;
+    retentionDays: number;
+    officialStatusIntervalSeconds: number;
+    accountId: string;
+    siteTag: string;
+    beaconToken: string;
+    host: string;
+    aliases: string;
+    apiTokenSet: boolean;
+    apiTokenHint: string;
+  };
+}) {
   return (
-    <Card className="max-w-xl">
-      <form action="/api/admin" method="post">
-        <input type="hidden" name="op" value="save-settings" />
-        <CardHeader className="border-b">
-          <CardTitle>运行参数</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-6">
-          <FieldGroup>
-            <UnitField
-              id="settings-poll"
-              name="pollIntervalSeconds"
-              label="检测间隔"
-              unit="秒"
-              min={15}
-              max={600}
-              defaultValue={settings.pollIntervalSeconds}
-              description="两次探测之间的等待，允许 15–600 秒。"
-            />
-            <UnitField
-              id="settings-concurrency"
-              name="concurrency"
-              label="并发"
-              unit="个"
-              min={1}
-              max={50}
-              defaultValue={settings.concurrency}
-              description="同时进行的检查数，允许 1–50 个。"
-            />
-            <UnitField
-              id="settings-retention"
-              name="retentionDays"
-              label="保留"
-              unit="天"
-              min={7}
-              max={365}
-              defaultValue={settings.retentionDays}
-              description="检查记录保留多久，允许 7–365 天。"
-            />
-            <UnitField
-              id="settings-official"
-              name="officialStatusIntervalSeconds"
-              label="官方状态间隔"
-              unit="秒"
-              min={60}
-              max={3600}
-              defaultValue={settings.officialStatusIntervalSeconds}
-              description="拉取官方状态的间隔，允许 60–3600 秒。"
-            />
-          </FieldGroup>
-        </CardContent>
-        <CardFooter className="justify-end border-t">
-          <SubmitButton>保存设置</SubmitButton>
-        </CardFooter>
-      </form>
+    <form id="admin-settings" action="/api/admin" method="post">
+      <input type="hidden" name="op" value="save-settings" />
+      <div className="columns-1 gap-3 md:columns-2 xl:columns-3">
+        <SettingCard>
+          <UnitField
+            id="settings-poll"
+            name="pollIntervalSeconds"
+            label="检测间隔"
+            unit="秒"
+            min={15}
+            max={600}
+            defaultValue={settings.pollIntervalSeconds}
+            description="两次探测之间的等待，允许 15–600 秒。"
+          />
+        </SettingCard>
+        <SettingCard>
+          <UnitField
+            id="settings-concurrency"
+            name="concurrency"
+            label="并发"
+            unit="个"
+            min={1}
+            max={50}
+            defaultValue={settings.concurrency}
+            description="同时进行的检查数，允许 1–50 个。"
+          />
+        </SettingCard>
+        <SettingCard>
+          <UnitField
+            id="settings-retention"
+            name="retentionDays"
+            label="保留"
+            unit="天"
+            min={7}
+            max={365}
+            defaultValue={settings.retentionDays}
+            description="检查记录保留多久，允许 7–365 天。"
+          />
+        </SettingCard>
+        <SettingCard>
+          <UnitField
+            id="settings-official"
+            name="officialStatusIntervalSeconds"
+            label="官方状态间隔"
+            unit="秒"
+            min={60}
+            max={3600}
+            defaultValue={settings.officialStatusIntervalSeconds}
+            description="拉取官方状态的间隔，允许 60–3600 秒。"
+          />
+        </SettingCard>
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="settings-analytics-host">主机名</FieldLabel>
+            <Input id="settings-analytics-host" name="cloudflareHost" defaultValue={settings.host} className="font-mono" autoComplete="off" />
+            <FieldDescription>公开页面用这个主机名的信标。子域名一并计入。</FieldDescription>
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="settings-analytics-account">账号 ID</FieldLabel>
+            <Input id="settings-analytics-account" name="cloudflareAccountId" defaultValue={settings.accountId} className="font-mono" autoComplete="off" />
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="settings-analytics-site">站点编号</FieldLabel>
+            <Input id="settings-analytics-site" name="cloudflareSiteTag" defaultValue={settings.siteTag} className="font-mono" autoComplete="off" />
+            <FieldDescription>Web Analytics 地址里的站点编号，不是信标 token。</FieldDescription>
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="settings-analytics-beacon">信标 token</FieldLabel>
+            <Input id="settings-analytics-beacon" name="cloudflareBeaconToken" defaultValue={settings.beaconToken} className="font-mono" autoComplete="off" />
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="settings-analytics-aliases">其他域名</FieldLabel>
+            <Textarea id="settings-analytics-aliases" name="cloudflareAliases" defaultValue={settings.aliases} className="font-mono" autoComplete="off" />
+            <FieldDescription>每条是 主机名|站点编号|信标 token，多条用分号隔开。保存之后以这里的值为准。</FieldDescription>
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="settings-analytics-token">只读令牌</FieldLabel>
+            <Input id="settings-analytics-token" name="cloudflareApiToken" type="password" autoComplete="new-password" placeholder={settings.apiTokenSet ? "留空则不修改" : ""} className="font-mono" />
+            <FieldDescription>
+              {settings.apiTokenSet ? `已保存 ${settings.apiTokenHint}。权限只需 Account Analytics Read。` : "还没有只读令牌。权限只需 Account Analytics Read。"}
+            </FieldDescription>
+            {settings.apiTokenSet ? (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" name="clearCloudflareApiToken" value="on" />
+                清除只读令牌
+              </label>
+            ) : null}
+          </Field>
+        </SettingCard>
+      </div>
+    </form>
+  );
+}
+
+function SettingCard({ children }: { children: ReactNode }) {
+  return (
+    <Card className="mb-3 break-inside-avoid">
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }

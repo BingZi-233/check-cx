@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   parseThemeColor,
   SITE_DESCRIPTION_MAX,
@@ -11,10 +11,9 @@ import {
   SITE_URL_MAX,
   type SiteFooterLink,
 } from "@check-cx/domain";
-import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Card, CardContent } from "@/components/ui/card";
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -179,10 +178,10 @@ function FooterLinksField({ links }: { links: SiteFooterLink[] }) {
   return (
     <FieldSet>
       <FieldLegend>页脚链接</FieldLegend>
-      <FieldDescription>显示在页面底部，在新标签页打开。</FieldDescription>
+      <FieldDescription>显示在页面底部，在新标签页打开。图标是图片地址，可以留空。</FieldDescription>
       <div className="flex flex-col gap-2">
         {rows.map((row, index) => (
-          <div key={row.key} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto]">
+          <div key={row.key} className="flex flex-col gap-2 rounded-md border border-border p-2">
             <Input
               name="footerLinkText"
               defaultValue={row.text}
@@ -197,6 +196,15 @@ function FooterLinksField({ links }: { links: SiteFooterLink[] }) {
               maxLength={SITE_URL_MAX}
               placeholder="https://"
               aria-label={`第 ${index + 1} 条链接地址`}
+              spellCheck={false}
+            />
+            <Input
+              name="footerLinkIcon"
+              type="url"
+              defaultValue={row.iconUrl ?? ""}
+              maxLength={SITE_URL_MAX}
+              placeholder="图标链接，可空"
+              aria-label={`第 ${index + 1} 条链接图标`}
               spellCheck={false}
             />
             <Button
@@ -216,7 +224,7 @@ function FooterLinksField({ links }: { links: SiteFooterLink[] }) {
         onClick={() => {
           const key = `new-${nextKey}`;
           setNextKey((current) => current + 1);
-          setRows((current) => [...current, { key, text: "", url: "" }]);
+          setRows((current) => [...current, { key, text: "", url: "", iconUrl: null }]);
         }}
       >
         添加链接
@@ -227,64 +235,76 @@ function FooterLinksField({ links }: { links: SiteFooterLink[] }) {
 
 export function SiteForm({ site }: { site: SiteFormValues }) {
   return (
-    <Card className="max-w-2xl">
-      <form action="/api/admin" method="post" encType="multipart/form-data">
-        <input type="hidden" name="op" value="save-site" />
-        <CardHeader className="border-b">
-          <CardTitle>站点外观</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-6">
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="site-title">站点标题</FieldLabel>
-              <Input id="site-title" name="title" required maxLength={SITE_TITLE_MAX} defaultValue={site.title} />
-              <FieldDescription>显示在页面头部，也用作浏览器标题。</FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="site-description">站点描述</FieldLabel>
-              <Textarea
-                id="site-description"
-                name="description"
-                maxLength={SITE_DESCRIPTION_MAX}
-                defaultValue={site.description}
-                placeholder="首页副标题"
-              />
-              <FieldDescription>首页标题下面的一行，同时写入页面的 description。</FieldDescription>
-            </Field>
-            <MarkField
-              prefix="logo"
-              label="Logo"
-              preview={site.logoPreview}
-              url={site.logoUrl}
-              uploaded={site.hasLogo}
-              emptyHint="还没有 Logo，会继续用笔尖标记。"
+    <form id="admin-site" action="/api/admin" method="post" encType="multipart/form-data">
+      <input type="hidden" name="op" value="save-site" />
+      <div className="columns-1 gap-3 md:columns-2 xl:columns-3">
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="site-title">站点标题</FieldLabel>
+            <Input id="site-title" name="title" required maxLength={SITE_TITLE_MAX} defaultValue={site.title} />
+            <FieldDescription>显示在页面头部，也用作浏览器标题。</FieldDescription>
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="site-description">站点描述</FieldLabel>
+            <Textarea
+              id="site-description"
+              name="description"
+              maxLength={SITE_DESCRIPTION_MAX}
+              defaultValue={site.description}
+              placeholder="首页副标题"
             />
-            <MarkField
-              prefix="favicon"
-              label="Favicon"
-              preview={site.faviconPreview}
-              url={site.faviconUrl}
-              uploaded={site.hasFavicon}
-              emptyHint="还没有 Favicon。未设置时沿用 Logo，都没有就用默认图标。"
+            <FieldDescription>首页标题下面的一行，同时写入页面的 description。</FieldDescription>
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <MarkField
+            prefix="logo"
+            label="Logo"
+            preview={site.logoPreview}
+            url={site.logoUrl}
+            uploaded={site.hasLogo}
+            emptyHint="还没有 Logo，会继续用笔尖标记。"
+          />
+        </SettingCard>
+        <SettingCard>
+          <MarkField
+            prefix="favicon"
+            label="Favicon"
+            preview={site.faviconPreview}
+            url={site.faviconUrl}
+            uploaded={site.hasFavicon}
+            emptyHint="还没有 Favicon。未设置时沿用 Logo，都没有就用默认图标。"
+          />
+        </SettingCard>
+        <SettingCard>
+          <Field>
+            <FieldLabel htmlFor="site-footer">页脚文字</FieldLabel>
+            <Textarea
+              id="site-footer"
+              name="footerText"
+              maxLength={SITE_FOOTER_TEXT_MAX}
+              defaultValue={site.footerText}
+              placeholder="版权或备案号"
             />
-            <Field>
-              <FieldLabel htmlFor="site-footer">页脚文字</FieldLabel>
-              <Textarea
-                id="site-footer"
-                name="footerText"
-                maxLength={SITE_FOOTER_TEXT_MAX}
-                defaultValue={site.footerText}
-                placeholder="版权或备案号"
-              />
-            </Field>
-            <FooterLinksField links={site.footerLinks} />
-            <ThemeColorField value={site.themeColor} />
-          </FieldGroup>
-        </CardContent>
-        <CardFooter className="justify-end border-t">
-          <SubmitButton>保存网站配置</SubmitButton>
-        </CardFooter>
-      </form>
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <FooterLinksField links={site.footerLinks} />
+        </SettingCard>
+        <SettingCard>
+          <ThemeColorField value={site.themeColor} />
+        </SettingCard>
+      </div>
+    </form>
+  );
+}
+
+function SettingCard({ children }: { children: ReactNode }) {
+  return (
+    <Card className="mb-3 break-inside-avoid">
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }

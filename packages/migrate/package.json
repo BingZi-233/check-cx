@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@check-cx/db": "workspace:*",
+    "@check-cx/domain": "workspace:*",
     "tsx": "^4.20.5"
   }
 }

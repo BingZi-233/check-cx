@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyticsSiteForHost, analyticsSites } from "./analytics-sites.ts";
+import { analyticsSiteForHost, analyticsSites, normalizeAnalyticsConfig, resolveAnalyticsConfig } from "./analytics-sites.ts";
 import {
   addISODays,
   chartVisitDays,
@@ -89,6 +89,32 @@ test("beacon token follows the hostname Cloudflare will accept", () => {
   assert.equal(analyticsSiteForHost("www.check-cx.org:443", sites)?.siteTag, "primary");
   assert.equal(analyticsSiteForHost("localhost:3001", sites), null);
   assert.equal(analyticsSiteForHost("check.linux.do", sites)?.siteTag, "linuxdo");
+});
+
+test("analytics settings keep a saved value and otherwise take the environment", () => {
+  const stored = normalizeAnalyticsConfig({
+    apiToken: "saved-token",
+    accountId: "account",
+    siteTag: "site",
+    beaconToken: "beacon",
+    host: "Check-CX.org",
+    aliases: " check.linux.do | tag | beacon ",
+  });
+  assert.equal(stored.host, "check-cx.org");
+  assert.equal(stored.aliases, "check.linux.do|tag|beacon");
+  const fromEnv = normalizeAnalyticsConfig({
+    apiToken: "env-token",
+    accountId: "env-account",
+    siteTag: "env-site",
+    beaconToken: "env-beacon",
+    host: "",
+    aliases: "bad;check.linux.do|tag|beacon",
+  }, false);
+  assert.equal(fromEnv.host, "check-cx.org");
+  assert.equal(fromEnv.aliases, "check.linux.do|tag|beacon");
+  assert.equal(resolveAnalyticsConfig(true, stored, fromEnv).apiToken, "saved-token");
+  assert.equal(resolveAnalyticsConfig(false, stored, fromEnv).apiToken, "env-token");
+  assert.throws(() => normalizeAnalyticsConfig({ ...stored, aliases: "not a host" }), /其他域名格式/);
 });
 
 test("graphql errors keep the message", () => {

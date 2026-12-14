@@ -206,6 +206,9 @@ importers:
       '@check-cx/db':
         specifier: workspace:*
         version: link:../db
+      '@check-cx/domain':
+        specifier: workspace:*
+        version: link:../domain
       tsx:
         specifier: ^4.20.5
         version: 4.23.15

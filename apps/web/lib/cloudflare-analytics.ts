@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { getRuntimeSettings, type RuntimeSettings } from "@check-cx/db";
 import {
   addISODays,
   analyticsSiteForHost,
@@ -117,14 +119,18 @@ export type VisitReport =
   | { status: "unconfigured"; missing: string[]; beacon: boolean }
   | { status: "error"; message: string; beacon: boolean };
 
-export function beaconTokenForHost(hostHeader: string): string {
-  return analyticsSiteForHost(hostHeader, readSites())?.token ?? "";
+const readAnalyticsSettings = cache(() => getRuntimeSettings());
+
+export async function beaconTokenForRequest(hostHeader: string): Promise<string> {
+  const settings = await readAnalyticsSettings();
+  return analyticsSiteForHost(hostHeader, sitesFrom(settings))?.token ?? "";
 }
 
 export async function loadVisitReport(period: VisitPeriod, now = new Date()): Promise<VisitReport> {
-  const sites = readSites();
+  const settings = await readAnalyticsSettings();
+  const sites = sitesFrom(settings);
   const beacon = sites.some((site) => site.token.length > 0);
-  const config = readConfig(sites);
+  const config = readConfig(settings, sites);
   if (config.missing.length > 0) return { status: "unconfigured", missing: config.missing, beacon };
   try {
     const limits = await loadLimits(config);
@@ -160,25 +166,23 @@ export async function loadVisitReport(period: VisitPeriod, now = new Date()): Pr
   }
 }
 
-function readSites(): AnalyticsBeaconSite[] {
+function sitesFrom(settings: RuntimeSettings): AnalyticsBeaconSite[] {
   return analyticsSites({
-    host: process.env.CLOUDFLARE_WEB_ANALYTICS_HOST?.trim() || "check-cx.org",
-    siteTag: process.env.CLOUDFLARE_WEB_ANALYTICS_SITE_TAG?.trim() ?? "",
-    token: process.env.CLOUDFLARE_WEB_ANALYTICS_TOKEN?.trim() ?? "",
-    aliases: process.env.CLOUDFLARE_WEB_ANALYTICS_ALIASES,
+    host: settings.host,
+    siteTag: settings.siteTag,
+    token: settings.beaconToken,
+    aliases: settings.aliases,
   });
 }
 
-function readConfig(sites: AnalyticsBeaconSite[]): { token: string; accountId: string; siteTags: string[]; missing: string[] } {
-  const token = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
+function readConfig(settings: RuntimeSettings, sites: AnalyticsBeaconSite[]): { token: string; accountId: string; siteTags: string[]; missing: string[] } {
   const siteTags = [...new Set(sites.map((site) => site.siteTag).filter(Boolean))];
   const missing = [
-    token ? "" : "CLOUDFLARE_API_TOKEN",
-    accountId ? "" : "CLOUDFLARE_ACCOUNT_ID",
-    siteTags.length > 0 ? "" : "CLOUDFLARE_WEB_ANALYTICS_SITE_TAG",
+    settings.apiToken ? "" : "只读令牌",
+    settings.accountId ? "" : "账号 ID",
+    siteTags.length > 0 ? "" : "站点编号",
   ].filter(Boolean);
-  return { token, accountId, siteTags, missing };
+  return { token: settings.apiToken, accountId: settings.accountId, siteTags, missing };
 }
 
 async function loadLimits(config: { token: string; accountId: string }): Promise<typeof DEFAULT_VISIT_LIMITS> {

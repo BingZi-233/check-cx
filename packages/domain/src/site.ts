@@ -23,6 +23,7 @@ export type SiteImageMime = (typeof SITE_IMAGE_MIMES)[number];
 export interface SiteFooterLink {
   text: string;
   url: string;
+  iconUrl: string | null;
 }
 
 const INK = "#15201b";
@@ -143,15 +144,22 @@ export function parsePublicHttpUrl(input: string, label: string): string {
   return url.href;
 }
 
-export function parseFooterLinks(pairs: Array<{ text: string; url: string }>): SiteFooterLink[] {
+export function parseFooterLinks(
+  pairs: Array<{ text: string; url: string; icon?: string; iconUrl?: string | null }>,
+): SiteFooterLink[] {
   const links: SiteFooterLink[] = [];
   for (const pair of pairs) {
     const text = pair.text.trim();
     const url = pair.url.trim();
-    if (!text && !url) continue;
+    const icon = (pair.icon ?? pair.iconUrl ?? "").trim();
+    if (!text && !url && !icon) continue;
     if (!text || !url) throw new Error("页脚链接需要同时填写文字和地址");
     if (chars(text) > SITE_LINK_TEXT_MAX) throw new Error(`页脚链接文字不能超过 ${SITE_LINK_TEXT_MAX} 个字符`);
-    links.push({ text, url: parsePublicHttpUrl(url, "页脚链接") });
+    links.push({
+      text,
+      url: parsePublicHttpUrl(url, "页脚链接"),
+      iconUrl: icon ? parsePublicHttpUrl(icon, "页脚图标") : null,
+    });
   }
   if (links.length > SITE_FOOTER_LINKS_MAX) throw new Error(`页脚链接不能超过 ${SITE_FOOTER_LINKS_MAX} 个`);
   return links;
@@ -163,15 +171,25 @@ export function readFooterLinks(value: unknown): SiteFooterLink[] {
   const links: SiteFooterLink[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object") continue;
-    const record = item as { text?: unknown; url?: unknown };
+    const record = item as { text?: unknown; url?: unknown; iconUrl?: unknown };
     if (typeof record.text !== "string" || typeof record.url !== "string") continue;
     const text = record.text.trim();
     if (!text || chars(text) > SITE_LINK_TEXT_MAX) continue;
+    let url: string;
     try {
-      links.push({ text, url: parsePublicHttpUrl(record.url, "页脚链接") });
+      url = parsePublicHttpUrl(record.url, "页脚链接");
     } catch {
       continue;
     }
+    let iconUrl: string | null = null;
+    if (typeof record.iconUrl === "string" && record.iconUrl.trim()) {
+      try {
+        iconUrl = parsePublicHttpUrl(record.iconUrl, "页脚图标");
+      } catch {
+        iconUrl = null;
+      }
+    }
+    links.push({ text, url, iconUrl });
     if (links.length === SITE_FOOTER_LINKS_MAX) break;
   }
   return links;

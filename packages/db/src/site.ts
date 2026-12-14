@@ -157,7 +157,11 @@ export async function saveSiteSettings(next: SiteSettingsWrite): Promise<void> {
   const title = parseSiteTitle(next.title);
   const description = parseSiteDescription(next.description);
   const footerText = parseSiteFooterText(next.footerText);
-  const footerLinks = parseFooterLinks(next.footerLinks).map((link) => ({ text: link.text, url: link.url }));
+  const footerLinks = parseFooterLinks(next.footerLinks).map((link) => ({
+    text: link.text,
+    url: link.url,
+    iconUrl: link.iconUrl,
+  }));
   const themeColor = next.themeColor ? parseThemeColor(next.themeColor) : null;
   const logo = bindAsset(next.logo, "Logo 链接");
   const favicon = bindAsset(next.favicon, "Favicon 链接");

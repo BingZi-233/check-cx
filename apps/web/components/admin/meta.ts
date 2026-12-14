@@ -67,7 +67,7 @@ export const ADMIN_SECTIONS = [
   {
     id: "settings",
     label: "运行设置",
-    description: "检查进程按这些数值决定间隔、并发和保留时间。",
+    description: "检查间隔、并发、保留时间，以及 Cloudflare 访问统计。保存后以这里的值为准。",
     create: "",
     createTitle: "",
     createDescription: "",

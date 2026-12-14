@@ -26,6 +26,7 @@ import {
   UserList,
 } from "@/components/admin/lists";
 import { SiteForm } from "@/components/admin/site-form";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { VisitPanel } from "@/components/admin/visits";
 import { loadVisitReport } from "@/lib/cloudflare-analytics";
 import { readSite } from "@/lib/site";
@@ -120,7 +121,11 @@ export async function AdminScreen({
       >
         {allowed ? (
           <>
-            <SectionHeading title={meta.label} description={meta.description} stats={current === "visits"
+            <SectionHeading title={meta.label} description={meta.description} stats={current === "settings" ? (
+              <SubmitButton form="admin-settings">保存</SubmitButton>
+            ) : current === "site" ? (
+              <SubmitButton form="admin-site">保存</SubmitButton>
+            ) : current === "visits"
               ? visitReport?.status === "ready"
                 ? `${visitReport.start} – ${visitReport.end}`
                 : "Cloudflare"
@@ -158,7 +163,21 @@ export async function AdminScreen({
                 }}
               />
             ) : null}
-            {current === "settings" ? <SettingsForm settings={settings} /> : null}
+            {current === "settings" ? (
+              <SettingsForm settings={{
+                pollIntervalSeconds: settings.pollIntervalSeconds,
+                concurrency: settings.concurrency,
+                retentionDays: settings.retentionDays,
+                officialStatusIntervalSeconds: settings.officialStatusIntervalSeconds,
+                accountId: settings.accountId,
+                siteTag: settings.siteTag,
+                beaconToken: settings.beaconToken,
+                host: settings.host,
+                aliases: settings.aliases,
+                apiTokenSet: settings.apiToken.length > 0,
+                apiTokenHint: settings.apiToken ? maskKey(settings.apiToken) : "",
+              }} />
+            ) : null}
           </>
         ) : (
           <AdminDenied />

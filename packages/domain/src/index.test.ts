@@ -198,7 +198,12 @@ test("site text limits and http links", () => {
     { text: "  ", url: "  " },
     { text: "备案", url: "https://beian.example/a" },
   ]);
-  assert.deepEqual(links, [{ text: "备案", url: "https://beian.example/a" }]);
+  assert.deepEqual(links, [{ text: "备案", url: "https://beian.example/a", iconUrl: null }]);
+  assert.equal(
+    parseFooterLinks([{ text: "源码", url: "https://github.com/a", icon: "https://cdn.example/github.svg" }])[0]?.iconUrl,
+    "https://cdn.example/github.svg",
+  );
+  assert.throws(() => parseFooterLinks([{ text: "源码", url: "https://github.com/a", icon: "javascript:alert(1)" }]), /页脚图标/);
   assert.throws(() => parseFooterLinks([{ text: "只有文字", url: "" }]), /同时填写/);
   assert.throws(
     () => parseFooterLinks(Array.from({ length: SITE_FOOTER_LINKS_MAX + 1 }, (_, index) => ({
@@ -212,7 +217,11 @@ test("site text limits and http links", () => {
     { text: "坏协议", url: "javascript:alert(1)" },
     { text: "", url: "https://example.com" },
     null,
-  ]), [{ text: "可用", url: "https://example.com/" }]);
+    { text: "带坏图标", url: "https://example.com/ok", iconUrl: "not a url" },
+  ]), [
+    { text: "可用", url: "https://example.com/", iconUrl: null },
+    { text: "带坏图标", url: "https://example.com/ok", iconUrl: null },
+  ]);
 });
 
 test("theme color normalizes and picks a readable foreground", () => {

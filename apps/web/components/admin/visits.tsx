@@ -20,9 +20,8 @@ export function VisitPanel({ period, report }: { period: VisitPeriod; report: Vi
         <EmptyHeader>
           <EmptyTitle>还没有接上 Cloudflare</EmptyTitle>
           <EmptyDescription>
-            后台读数需要 {report.missing.join("、")}。
-            信标令牌是网页片段里的 token，site tag 是分析页地址里的站点编号，两者不一样。
-            {report.beacon ? "" : " 公开页面还要设置 CLOUDFLARE_WEB_ANALYTICS_TOKEN。"}
+            在运行设置里填写{report.missing.join("、")}。站点编号和信标 token 不是同一个值。
+            {report.beacon ? "" : " 公开页面还要填写信标 token。"}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -51,7 +50,7 @@ function VisitReady({ report }: { report: Extract<VisitReport, { status: "ready"
       {report.beacon ? null : (
         <Alert>
           <AlertTitle>公开页面还没有信标</AlertTitle>
-          <AlertDescription>设置 CLOUDFLARE_WEB_ANALYTICS_TOKEN 之后，新的访问才会记入。</AlertDescription>
+          <AlertDescription>在运行设置里填写信标 token 之后，新的访问才会记入。</AlertDescription>
         </Alert>
       )}
       {report.sampled ? (

@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import Script from "next/script";
 import { AnalyticsBeacon } from "@/components/status/analytics-beacon";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { beaconTokenForHost } from "@/lib/cloudflare-analytics";
+import { beaconTokenForRequest } from "@/lib/cloudflare-analytics";
 import { readSite } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -64,7 +64,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {`try{if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")}catch(e){}`}
         </Script>
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-        <AnalyticsBeacon token={beaconTokenForHost(requestHost(await headers()))} />
+        <AnalyticsBeacon token={await beaconTokenForRequest(requestHost(await headers()))} />
       </body>
     </html>
   );
