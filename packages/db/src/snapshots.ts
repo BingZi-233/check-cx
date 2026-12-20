@@ -102,37 +102,14 @@ export async function saveRoundSnapshots(
   const db = getDb();
   await db.transaction(async (tx) => {
     for (const update of updates) {
-      await tx
-        .insert(checkSnapshots)
-        .values({
-          configId: update.configId,
-          name: update.name,
-          type: update.type,
-          model: update.model,
-          groupName: update.groupName,
-          subgroup: update.subgroup,
-          endpoint: update.endpoint,
-          enabled: true,
-          isMaintenance: false,
-          latest: update.latest,
-          timeline: update.timeline,
-          statistics: update.statistics,
-          availability: emptyAvailability(),
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: checkSnapshots.configId,
-          set: {
-            name: update.name,
-            type: update.type,
-            model: update.model,
-            endpoint: update.endpoint,
-            latest: update.latest,
-            timeline: update.timeline,
-            statistics: update.statistics,
-            updatedAt: new Date(),
-          },
-        });
+      const { configId, groupName, subgroup, name, type, model, endpoint, latest, timeline, statistics } = update;
+      const result = { name, type, model, endpoint, latest, timeline, statistics, updatedAt: new Date() };
+      await tx.insert(checkSnapshots).values({
+        configId, groupName, subgroup, ...result,
+        enabled: true,
+        isMaintenance: false,
+        availability: emptyAvailability(),
+      }).onConflictDoUpdate({ target: checkSnapshots.configId, set: result });
     }
   });
 }
@@ -176,40 +153,25 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
     .limit(1);
   const row = rows[0];
   if (!row) return;
-  const name = monitoredModelName(row.connectionName, row.model);
-  const enabled = row.connectionEnabled && row.configEnabled;
-  await getDb()
-    .insert(checkSnapshots)
-    .values({
-      configId: row.id,
-      name,
-      type: row.type,
-      model: row.model,
-      groupName: row.groupName,
-      subgroup: row.subgroup,
-      endpoint: row.endpoint,
-      enabled,
-      isMaintenance: row.isMaintenance,
-      latest: null,
-      timeline: [],
-      statistics: emptyStatistics(),
-      availability: emptyAvailability(),
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: checkSnapshots.configId,
-      set: {
-        name,
-        type: row.type,
-        model: row.model,
-        groupName: row.groupName,
-        subgroup: row.subgroup,
-        endpoint: row.endpoint,
-        enabled,
-        isMaintenance: row.isMaintenance,
-        updatedAt: new Date(),
-      },
-    });
+  const identity = {
+    name: monitoredModelName(row.connectionName, row.model),
+    type: row.type,
+    model: row.model,
+    groupName: row.groupName,
+    subgroup: row.subgroup,
+    endpoint: row.endpoint,
+    enabled: row.connectionEnabled && row.configEnabled,
+    isMaintenance: row.isMaintenance,
+    updatedAt: new Date(),
+  };
+  await getDb().insert(checkSnapshots).values({
+    configId: row.id,
+    ...identity,
+    latest: null,
+    timeline: [],
+    statistics: emptyStatistics(),
+    availability: emptyAvailability(),
+  }).onConflictDoUpdate({ target: checkSnapshots.configId, set: identity });
 }
 
 export function availabilityFromCounts(counts: {

@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import {
+  canonicalApiStyle,
   isApiStyleFor,
   isProviderType,
   normalizeBaseURL,
@@ -22,10 +23,6 @@ import {
 } from "./schema.ts";
 import { syncSnapshotIdentity } from "./snapshots.ts";
 
-async function touch(): Promise<void> {
-  await bumpRevision();
-}
-
 export async function upsertTemplate(input: {
   id?: string;
   name: string;
@@ -35,33 +32,18 @@ export async function upsertTemplate(input: {
 }): Promise<void> {
   if (!isProviderType(input.type)) throw new Error("提供商类型无效");
   const now = new Date();
+  const values = { name: input.name, type: input.type, requestHeader: input.requestHeader, metadata: input.metadata, updatedAt: now };
   if (input.id) {
-    await getDb()
-      .update(checkRequestTemplates)
-      .set({
-        name: input.name,
-        type: input.type,
-        requestHeader: input.requestHeader,
-        metadata: input.metadata,
-        updatedAt: now,
-      })
-      .where(eq(checkRequestTemplates.id, input.id));
+    await getDb().update(checkRequestTemplates).set(values).where(eq(checkRequestTemplates.id, input.id));
   } else {
-    await getDb().insert(checkRequestTemplates).values({
-      name: input.name,
-      type: input.type,
-      requestHeader: input.requestHeader,
-      metadata: input.metadata,
-      createdAt: now,
-      updatedAt: now,
-    });
+    await getDb().insert(checkRequestTemplates).values({ ...values, createdAt: now });
   }
-  await touch();
+  await bumpRevision();
 }
 
 export async function deleteTemplate(id: string): Promise<void> {
   await getDb().delete(checkRequestTemplates).where(eq(checkRequestTemplates.id, id));
-  await touch();
+  await bumpRevision();
 }
 
 function catalogSlug(metadata: Record<string, unknown> | null): string {
@@ -122,8 +104,22 @@ function bundleModelNames(row: TemplateBundleItem): string[] {
   return slug ? [slug] : [];
 }
 
+function mergeCatalogHeaders(
+  current: Record<string, string> | null,
+  incoming: Record<string, string> | null,
+): Record<string, string> | null {
+  if (!incoming) return current;
+  return { ...(current ?? {}), ...incoming };
+}
+
 export async function importCatalogTemplates(
-  rows: Array<{ name: string; model: string; metadata: Record<string, unknown> }>,
+  rows: Array<{
+    name: string;
+    model: string;
+    type?: string;
+    requestHeader: Record<string, string> | null;
+    metadata: Record<string, unknown>;
+  }>,
 ): Promise<void> {
   if (rows.length === 0) throw new Error("文件里没有可导入的模型");
   const now = new Date();
@@ -140,15 +136,21 @@ export async function importCatalogTemplates(
       if (templateId) {
         await tx
           .update(checkRequestTemplates)
-          .set({ name: row.name, type: "openai", metadata: mergeCatalogMetadata(current?.metadata ?? null, row.metadata), updatedAt: now })
+          .set({
+            name: row.name,
+            type: row.type ?? "openai",
+            requestHeader: mergeCatalogHeaders(current?.requestHeader ?? null, row.requestHeader),
+            metadata: mergeCatalogMetadata(current?.metadata ?? null, row.metadata),
+            updatedAt: now,
+          })
           .where(eq(checkRequestTemplates.id, templateId));
       } else {
         const inserted = await tx
           .insert(checkRequestTemplates)
           .values({
             name: row.name,
-            type: "openai",
-            requestHeader: null,
+            type: row.type ?? "openai",
+            requestHeader: row.requestHeader,
             metadata: row.metadata,
             createdAt: now,
             updatedAt: now,
@@ -159,17 +161,17 @@ export async function importCatalogTemplates(
         templateBySlug.set(row.model, {
           id: templateId,
           name: row.name,
-          type: "openai",
-          requestHeader: null,
+          type: row.type ?? "openai",
+          requestHeader: row.requestHeader,
           metadata: row.metadata,
           createdAt: now,
           updatedAt: now,
         });
       }
-      await attachTemplate(tx, templateId, "openai", [row.model], now);
+      await attachTemplate(tx, templateId, row.type ?? "openai", [row.model], now);
     }
   });
-  await touch();
+  await bumpRevision();
 }
 
 export async function importTemplateBundle(rows: TemplateBundleItem[]): Promise<void> {
@@ -259,7 +261,7 @@ export async function importTemplateBundle(rows: TemplateBundleItem[]): Promise<
       await attachTemplate(tx, templateId, row.type, bundleModelNames(row), now);
     }
   });
-  await touch();
+  await bumpRevision();
 }
 
 type QueryDb = Pick<ReturnType<typeof getDb>, "select" | "insert">;
@@ -290,8 +292,9 @@ async function ensureModel(db: QueryDb, type: ProviderType, model: string): Prom
 }
 
 function requireStyle(type: ProviderType, style: string): ApiStyle {
-  if (!isApiStyleFor(type, style)) throw new Error("接口与提供商类型不匹配");
-  return style;
+  const canonical = canonicalApiStyle(type, style);
+  if (!canonical) throw new Error("接口与提供商类型不匹配");
+  return canonical;
 }
 
 export type ConnectionModelInput = { name: string; enabled: boolean; templateId: string | null };
@@ -441,7 +444,7 @@ export async function upsertConnection(input: {
     return connectionId;
   });
   await syncMany(await configIdsFor([id]));
-  await touch();
+  await bumpRevision();
   return id;
 }
 
@@ -481,14 +484,14 @@ export async function batchUpdateConnections(input: {
     }
   });
   await syncMany(await configIdsFor(ids));
-  await touch();
+  await bumpRevision();
 }
 
 export async function batchDeleteConnections(ids: string[]): Promise<void> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) throw new Error("请选择连接");
   await getDb().delete(checkConnections).where(inArray(checkConnections.id, unique));
-  await touch();
+  await bumpRevision();
 }
 
 export async function batchSetConnectionsEnabled(ids: string[], enabled: boolean): Promise<void> {
@@ -497,12 +500,12 @@ export async function batchSetConnectionsEnabled(ids: string[], enabled: boolean
   const now = new Date();
   await getDb().update(checkConnections).set({ enabled, updatedAt: now }).where(inArray(checkConnections.id, unique));
   await syncMany(await configIdsFor(unique));
-  await touch();
+  await bumpRevision();
 }
 
 export async function deleteConnection(id: string): Promise<void> {
   await getDb().delete(checkConnections).where(eq(checkConnections.id, id));
-  await touch();
+  await bumpRevision();
 }
 
 export async function upsertGroup(input: {
@@ -512,26 +515,18 @@ export async function upsertGroup(input: {
   tags: string;
 }): Promise<void> {
   const now = new Date();
+  const values = { groupName: input.groupName, websiteUrl: input.websiteUrl, tags: input.tags, updatedAt: now };
   if (input.id) {
-    await getDb()
-      .update(groupInfo)
-      .set({ groupName: input.groupName, websiteUrl: input.websiteUrl, tags: input.tags, updatedAt: now })
-      .where(eq(groupInfo.id, input.id));
+    await getDb().update(groupInfo).set(values).where(eq(groupInfo.id, input.id));
   } else {
-    await getDb().insert(groupInfo).values({
-      groupName: input.groupName,
-      websiteUrl: input.websiteUrl,
-      tags: input.tags,
-      createdAt: now,
-      updatedAt: now,
-    });
+    await getDb().insert(groupInfo).values({ ...values, createdAt: now });
   }
-  await touch();
+  await bumpRevision();
 }
 
 export async function deleteGroup(id: string): Promise<void> {
   await getDb().delete(groupInfo).where(eq(groupInfo.id, id));
-  await touch();
+  await bumpRevision();
 }
 
 export async function upsertNotification(input: {
@@ -540,24 +535,18 @@ export async function upsertNotification(input: {
   isActive: boolean;
   level: "info" | "warning" | "error";
 }): Promise<void> {
+  const values = { message: input.message, isActive: input.isActive, level: input.level };
   if (input.id) {
-    await getDb()
-      .update(systemNotifications)
-      .set({ message: input.message, isActive: input.isActive, level: input.level })
-      .where(eq(systemNotifications.id, input.id));
+    await getDb().update(systemNotifications).set(values).where(eq(systemNotifications.id, input.id));
   } else {
-    await getDb().insert(systemNotifications).values({
-      message: input.message,
-      isActive: input.isActive,
-      level: input.level,
-    });
+    await getDb().insert(systemNotifications).values(values);
   }
-  await touch();
+  await bumpRevision();
 }
 
 export async function deleteNotification(id: string): Promise<void> {
   await getDb().delete(systemNotifications).where(eq(systemNotifications.id, id));
-  await touch();
+  await bumpRevision();
 }
 
 export async function upsertAdminUser(input: {
@@ -568,29 +557,19 @@ export async function upsertAdminUser(input: {
   isActive: boolean;
 }): Promise<void> {
   const email = input.email.trim().toLowerCase();
-  if (input.role === "member" && !input.groupName?.trim()) throw new Error("成员必须指定分组");
+  if (input.role !== "admin") throw new Error("只能邀请管理员");
   const now = new Date();
-  const groupName = input.role === "admin" ? input.groupName : input.groupName;
+  const groupName = input.groupName?.trim() || null;
+  const values = { email, role: input.role, groupName, isActive: input.isActive, updatedAt: now };
   if (input.id) {
-    await getDb()
-      .update(adminUsers)
-      .set({ email, role: input.role, groupName, isActive: input.isActive, updatedAt: now })
-      .where(eq(adminUsers.id, input.id));
+    await getDb().update(adminUsers).set(values).where(eq(adminUsers.id, input.id));
   } else {
-    await getDb().insert(adminUsers).values({
-      email,
-      role: input.role,
-      groupName,
-      isActive: input.isActive,
-      invitedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
+    await getDb().insert(adminUsers).values({ ...values, invitedAt: now, createdAt: now });
   }
-  await touch();
+  await bumpRevision();
 }
 
 export async function deleteAdminUser(id: string): Promise<void> {
   await getDb().delete(adminUsers).where(and(eq(adminUsers.id, id)));
-  await touch();
+  await bumpRevision();
 }

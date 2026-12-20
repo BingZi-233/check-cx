@@ -11,7 +11,7 @@ import {
   findAdminByEmail,
   getDb,
 } from "@check-cx/db";
-import type { Actor, Role } from "@check-cx/domain";
+import type { Actor } from "@check-cx/domain";
 
 function createAuth() {
   return betterAuth({
@@ -37,7 +37,7 @@ function createAuth() {
         create: {
           before: async (user) => {
             const invite = await findAdminByEmail(user.email);
-            if (!invite?.isActive) {
+            if (!invite?.isActive || invite.role !== "admin") {
               throw new APIError("FORBIDDEN", { message: "这个邮箱不在邀请名单里" });
             }
             return { data: user };
@@ -64,11 +64,11 @@ export async function resolveActor(headers: Headers): Promise<Actor | null> {
   const email = session?.user.email;
   if (!email) return null;
   const invite = await findAdminByEmail(email);
-  if (!invite?.isActive) return null;
+  if (!invite?.isActive || invite.role !== "admin") return null;
   return {
     id: invite.id,
     email: invite.email,
-    role: invite.role as Role,
+    role: "admin",
     groupName: invite.groupName,
   };
 }

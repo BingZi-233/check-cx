@@ -209,9 +209,6 @@ importers:
       '@check-cx/domain':
         specifier: workspace:*
         version: link:../domain
-      postgres:
-        specifier: ^3.4.7
-        version: 3.4.11
       tsx:
         specifier: ^4.20.5
         version: 4.23.15

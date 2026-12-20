@@ -20,9 +20,11 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "cn";
 import { pullProviderModels } from "@/components/admin/pull-models";
-import { apiStyleOptions, LEVELS, PROVIDERS, ROLES } from "@/components/admin/meta";
-import { defaultApiStyle, isApiStyleFor, isProviderType, type ApiStyle, type ProviderType } from "@check-cx/domain";
+import { MetadataEditor } from "@/components/admin/metadata-editor";
+import { canonicalApiStyle, defaultApiStyle, isApiStyleFor, isProviderType, type ApiStyle, type ProviderType } from "@check-cx/domain";
+import { apiStyleOptions, LEVELS, PROVIDERS } from "@/components/admin/meta";
 
 function withCurrent(
   options: readonly (readonly [string, string])[],
@@ -43,115 +45,56 @@ function Cluster({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function TextField({
-  id,
-  name,
-  label,
-  defaultValue = "",
-  type = "text",
-  description,
-  mono = false,
-  required = false,
-  autoComplete,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  defaultValue?: string;
+type FieldProps = { id: string; name: string; label: string; description?: string };
+type TextProps = FieldProps & { defaultValue?: string; mono?: boolean };
+
+function FieldFrame({ id, label, description, children }: Omit<FieldProps, "name"> & { children: ReactNode }) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {children}
+      {description ? <FieldDescription>{description}</FieldDescription> : null}
+    </Field>
+  );
+}
+
+function TextField({ label, description, mono, type = "text", defaultValue = "", ...input }: TextProps & {
   type?: string;
-  description?: string;
-  mono?: boolean;
   required?: boolean;
   autoComplete?: string;
 }) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        name={name}
-        type={type}
-        defaultValue={defaultValue}
-        required={required}
-        autoComplete={autoComplete}
-        className={mono ? "font-mono" : undefined}
-      />
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
-    </Field>
+    <FieldFrame id={input.id} label={label} description={description}>
+      <Input {...input} type={type} defaultValue={defaultValue} className={mono ? "font-mono" : undefined} />
+    </FieldFrame>
   );
 }
 
-function ChoiceField({
-  id,
-  name,
-  label,
-  defaultValue,
-  options,
-  description,
-}: {
-  id: string;
-  name: string;
-  label: string;
+function ChoiceField({ label, description, options, ...select }: FieldProps & {
   defaultValue?: string;
   options: readonly (readonly [string, string])[];
-  description?: string;
 }) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <NativeSelect id={id} name={name} defaultValue={defaultValue} className="w-full">
+    <FieldFrame id={select.id} label={label} description={description}>
+      <NativeSelect {...select} className="w-full">
         {options.map(([value, text]) => (
           <NativeSelectOption key={value || "empty"} value={value}>{text}</NativeSelectOption>
         ))}
       </NativeSelect>
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
-    </Field>
+    </FieldFrame>
   );
 }
 
-function AreaField({
-  id,
-  name,
-  label,
-  defaultValue = "",
-  description,
-  mono = false,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  defaultValue?: string;
-  description?: string;
-  mono?: boolean;
-}) {
+function AreaField({ label, description, mono, tall, defaultValue = "", ...area }: TextProps & { tall?: boolean }) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Textarea
-        id={id}
-        name={name}
-        defaultValue={defaultValue}
-        spellCheck={mono ? false : undefined}
-        className={mono ? "min-h-32 font-mono" : "min-h-32"}
-      />
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
-    </Field>
+    <FieldFrame id={area.id} label={label} description={description}>
+      <Textarea {...area} defaultValue={defaultValue} spellCheck={mono ? false : undefined}
+        className={cn(mono ? "font-mono" : undefined, tall ? "min-h-64" : "min-h-32")} />
+    </FieldFrame>
   );
 }
 
-function SwitchField({
-  id,
-  name,
-  label,
-  description,
-  defaultChecked = false,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  description?: string;
-  defaultChecked?: boolean;
-}) {
+function SwitchField({ id, name, label, description, defaultChecked = false }: FieldProps & { defaultChecked?: boolean }) {
   return (
     <Field orientation="horizontal">
       <Switch id={id} name={name} value="on" defaultChecked={defaultChecked} />
@@ -163,19 +106,7 @@ function SwitchField({
   );
 }
 
-export function UnitField({
-  id,
-  name,
-  label,
-  unit,
-  defaultValue,
-  min,
-  max,
-  description,
-}: {
-  id: string;
-  name: string;
-  label: string;
+export function UnitField({ label, unit, description, ...input }: FieldProps & {
   unit: string;
   defaultValue: number;
   min: number;
@@ -183,26 +114,14 @@ export function UnitField({
   description: string;
 }) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <FieldFrame id={input.id} label={label} description={description}>
       <InputGroup>
-        <InputGroupInput
-          id={id}
-          name={name}
-          type="number"
-          inputMode="numeric"
-          min={min}
-          max={max}
-          defaultValue={defaultValue}
-          required
-          className="font-mono"
-        />
+        <InputGroupInput {...input} type="number" inputMode="numeric" required className="font-mono" />
         <InputGroupAddon align="inline-end">
           <InputGroupText className="font-mono">{unit}</InputGroupText>
         </InputGroupAddon>
       </InputGroup>
-      <FieldDescription>{description}</FieldDescription>
-    </Field>
+    </FieldFrame>
   );
 }
 
@@ -213,7 +132,8 @@ function providerOf(value: string | undefined): ProviderType {
 }
 
 function styleOf(type: ProviderType, value: string | undefined): ApiStyle {
-  return value && isApiStyleFor(type, value) ? value : defaultApiStyle(type);
+  if (!value) return defaultApiStyle(type);
+  return canonicalApiStyle(type, value) ?? defaultApiStyle(type);
 }
 
 export type ConnectionDraft = {
@@ -307,7 +227,7 @@ export function ConnectionFields({
   function changeType(value: string) {
     if (!isProviderType(value)) return;
     setType(value);
-    setApiStyle((current) => (isApiStyleFor(value, current) ? current : defaultApiStyle(value)));
+    setApiStyle((current) => canonicalApiStyle(value, current) ?? defaultApiStyle(value));
     setFetched([]);
     setFetchError("");
   }
@@ -586,6 +506,29 @@ export function ConnectionFields({
   );
 }
 
+function parseHeaderRows(text: string): { key: string; value: string }[] | null {
+  try {
+    const value = JSON.parse(text || "{}") as unknown;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return Object.entries(value as Record<string, unknown>).map(([key, item]) => ({
+      key,
+      value: typeof item === "string" ? item : JSON.stringify(item),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+function headerJson(rows: { key: string; value: string }[]): string {
+  const headers: Record<string, string> = {};
+  for (const row of rows) {
+    const key = row.key.trim();
+    if (!key) continue;
+    headers[key] = row.value;
+  }
+  return JSON.stringify(headers, null, 2);
+}
+
 export function TemplateFields({
   idPrefix,
   draft,
@@ -593,6 +536,10 @@ export function TemplateFields({
   idPrefix: string;
   draft: { name: string; type: string; requestHeader: string; metadata: string } | null;
 }) {
+  const initialHeaders = parseHeaderRows(draft?.requestHeader ?? "{}");
+  const [headerRows, setHeaderRows] = useState(initialHeaders ?? []);
+  const structuredHeaders = initialHeaders !== null;
+
   return (
     <FieldGroup>
       <TextField id={`${idPrefix}-name`} name="name" label="名称" defaultValue={draft?.name ?? ""} required />
@@ -603,21 +550,64 @@ export function TemplateFields({
         defaultValue={draft?.type ?? "openai"}
         options={withCurrent(PROVIDERS, draft?.type)}
       />
-      <AreaField
-        id={`${idPrefix}-header`}
-        name="requestHeader"
-        label="请求头 JSON"
-        defaultValue={draft?.requestHeader ?? ""}
-        mono
-        description="对象的键是头名称，值是字符串。"
-      />
-      <AreaField
+      {structuredHeaders ? (
+        <Field>
+          <FieldLabel>请求头</FieldLabel>
+          <FieldDescription>按名称和值编辑。保存时写成 JSON 对象。</FieldDescription>
+          <input type="hidden" name="requestHeader" value={headerJson(headerRows)} />
+          <div className="flex flex-col gap-2">
+            {headerRows.map((row, index) => (
+              <div key={`${idPrefix}-header-${index}`} className="flex gap-2">
+                <Input
+                  aria-label={`请求头名称 ${index + 1}`}
+                  value={row.key}
+                  className="w-40 shrink-0 font-mono"
+                  onChange={(event) => {
+                    const next = headerRows.slice();
+                    next[index] = { ...row, key: event.target.value };
+                    setHeaderRows(next);
+                  }}
+                />
+                <Input
+                  aria-label={`请求头值 ${index + 1}`}
+                  value={row.value}
+                  className="min-w-0 flex-1 font-mono"
+                  onChange={(event) => {
+                    const next = headerRows.slice();
+                    next[index] = { ...row, value: event.target.value };
+                    setHeaderRows(next);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setHeaderRows(headerRows.filter((_, rowIndex) => rowIndex !== index))}
+                >
+                  删除
+                </Button>
+              </div>
+            ))}
+            <div>
+              <Button type="button" variant="outline" onClick={() => setHeaderRows([...headerRows, { key: "", value: "" }])}>
+                添加请求头
+              </Button>
+            </div>
+          </div>
+        </Field>
+      ) : (
+        <AreaField
+          id={`${idPrefix}-header`}
+          name="requestHeader"
+          label="请求头 JSON"
+          defaultValue={draft?.requestHeader ?? "{}"}
+          mono
+          description="对象的键是头名称，值是字符串。"
+        />
+      )}
+      <MetadataEditor
         id={`${idPrefix}-metadata`}
         name="metadata"
-        label="metadata JSON"
-        defaultValue={draft?.metadata ?? ""}
-        mono
-        description="必须是 JSON 对象。"
+        defaultValue={draft?.metadata ?? "{}"}
       />
     </FieldGroup>
   );
@@ -672,7 +662,7 @@ export function UserFields({
   draft,
 }: {
   idPrefix: string;
-  draft: { email: string; role: string; groupName: string | null; isActive: boolean } | null;
+  draft: { email: string; isActive: boolean } | null;
 }) {
   return (
     <FieldGroup>
@@ -684,21 +674,6 @@ export function UserFields({
         defaultValue={draft?.email ?? ""}
         required
         autoComplete="off"
-      />
-      <ChoiceField
-        id={`${idPrefix}-role`}
-        name="role"
-        label="角色"
-        defaultValue={draft?.role ?? "member"}
-        options={withCurrent(ROLES, draft?.role)}
-      />
-      <TextField
-        id={`${idPrefix}-group`}
-        name="groupName"
-        label="成员分组"
-        defaultValue={draft?.groupName ?? ""}
-        mono
-        description="成员只能管理这个分组里的连接。留空表示不绑定分组。"
       />
       <SwitchField
         id={`${idPrefix}-active`}

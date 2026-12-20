@@ -4,6 +4,7 @@ import {
   acceptSiteImage,
   availabilityPct,
   canManageGroup,
+  canonicalApiStyle,
   connectionNameFromConfigs,
   DEFAULT_SITE_DESCRIPTION,
   DEFAULT_SITE_TITLE,
@@ -78,11 +79,8 @@ test("availability matches the old rounding", () => {
 
 test("access and template type rules", () => {
   const admin = { id: "1", email: "a@b.c", role: "admin" as const, groupName: null };
-  const member = { id: "2", email: "m@b.c", role: "member" as const, groupName: "alpha" };
   assert.equal(canManageGroup(admin, null), true);
-  assert.equal(canManageGroup(member, "alpha"), true);
-  assert.equal(canManageGroup(member, "beta"), false);
-  assert.equal(canManageGroup(member, null), false);
+  assert.equal(canManageGroup(admin, "alpha"), true);
   assert.equal(typesMatch("openai", "openai", "openai"), true);
   assert.equal(typesMatch("openai", "gemini"), false);
   assert.equal(pollIntervalLabel(270), "270 秒");
@@ -90,9 +88,13 @@ test("access and template type rules", () => {
 });
 
 test("api style defaults and allowed pairs", () => {
-  assert.equal(defaultApiStyle("openai"), "chat");
+  assert.equal(defaultApiStyle("openai"), "openai-completions");
   assert.equal(defaultApiStyle("anthropic"), "native");
   assert.equal(defaultApiStyle("gemini"), "native");
+  assert.equal(canonicalApiStyle("openai", "chat"), "openai-completions");
+  assert.equal(canonicalApiStyle("openai", "responses"), "openai-responses");
+  assert.equal(isApiStyleFor("openai", "openai-completions"), true);
+  assert.equal(isApiStyleFor("openai", "openai-responses"), true);
   assert.equal(isApiStyleFor("openai", "chat"), true);
   assert.equal(isApiStyleFor("openai", "responses"), true);
   assert.equal(isApiStyleFor("openai", "native"), false);
@@ -105,12 +107,12 @@ test("api style defaults and allowed pairs", () => {
 
 test("legacy endpoints infer api style and normalize to a base URL", () => {
   const samples: Array<[ProviderType, string, ApiStyle, string]> = [
-    ["openai", "https://api.openai.com/v1/chat/completions", "chat", "https://api.openai.com/v1"],
-    ["openai", "https://api.openai.com/v1/responses/", "responses", "https://api.openai.com/v1"],
+    ["openai", "https://api.openai.com/v1/chat/completions", "openai-completions", "https://api.openai.com/v1"],
+    ["openai", "https://api.openai.com/v1/responses/", "openai-responses", "https://api.openai.com/v1"],
     [
       "openai",
       "https://example.openai.azure.com/openai/deployments/gpt-4o/chat/completions?api-version=2024-08-01",
-      "chat",
+      "openai-completions",
       "https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01",
     ],
     ["anthropic", "https://api.anthropic.com/v1/messages", "native", "https://api.anthropic.com/v1"],
@@ -198,7 +200,12 @@ test("site text limits and http links", () => {
     { text: "  ", url: "  " },
     { text: "备案", url: "https://beian.example/a" },
   ]);
-  assert.deepEqual(links, [{ text: "备案", url: "https://beian.example/a" }]);
+  assert.deepEqual(links, [{ text: "备案", url: "https://beian.example/a", iconUrl: null }]);
+  assert.equal(
+    parseFooterLinks([{ text: "源码", url: "https://github.com/a", icon: "https://cdn.example/github.svg" }])[0]?.iconUrl,
+    "https://cdn.example/github.svg",
+  );
+  assert.throws(() => parseFooterLinks([{ text: "源码", url: "https://github.com/a", icon: "javascript:alert(1)" }]), /页脚图标/);
   assert.throws(() => parseFooterLinks([{ text: "只有文字", url: "" }]), /同时填写/);
   assert.throws(
     () => parseFooterLinks(Array.from({ length: SITE_FOOTER_LINKS_MAX + 1 }, (_, index) => ({
@@ -212,7 +219,11 @@ test("site text limits and http links", () => {
     { text: "坏协议", url: "javascript:alert(1)" },
     { text: "", url: "https://example.com" },
     null,
-  ]), [{ text: "可用", url: "https://example.com/" }]);
+    { text: "带坏图标", url: "https://example.com/ok", iconUrl: "not a url" },
+  ]), [
+    { text: "可用", url: "https://example.com/", iconUrl: null },
+    { text: "带坏图标", url: "https://example.com/ok", iconUrl: null },
+  ]);
 });
 
 test("theme color normalizes and picks a readable foreground", () => {

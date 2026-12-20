@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Activity01Icon,
   Add01Icon,
+  Analytics01Icon,
   DashboardBrowsingIcon,
   Logout01Icon,
   Notification01Icon,
@@ -62,6 +63,7 @@ const ICONS = {
   templates: SourceCodeIcon,
   groups: UserGroupIcon,
   notifications: Notification01Icon,
+  visits: Analytics01Icon,
   users: UserMultipleIcon,
   site: Globe02Icon,
   settings: SlidersHorizontalIcon,
@@ -91,28 +93,26 @@ export type AdminNavItem = {
 
 export function AdminShell({
   email,
-  role,
-  groupName,
   section,
   sectionLabel,
   items,
   brand,
   create,
+  actions,
   children,
 }: {
   email: string;
-  role: "admin" | "member";
-  groupName: string | null;
   section: string;
   sectionLabel: string;
   items: AdminNavItem[];
   brand: SiteBrand;
+  actions?: ReactNode;
   create: {
     title: string;
     description: string;
     op: string;
     trigger: string;
-    wide?: boolean;
+    wide?: boolean | "json";
     fields: ReactNode;
   } | null;
   children: ReactNode;
@@ -176,12 +176,7 @@ export function AdminShell({
                       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center text-left leading-tight group-data-[collapsible=icon]:hidden">
                         <span className="truncate" title={email}>{email}</span>
                         <span className="mt-1 flex min-w-0 items-center gap-1">
-                          <Badge variant="outline">{role === "admin" ? "管理员" : "成员"}</Badge>
-                          {groupName ? (
-                            <span className="truncate font-mono text-[0.625rem] text-muted-foreground" title={groupName}>
-                              {groupName}
-                            </span>
-                          ) : null}
+                          <Badge variant="outline">管理员</Badge>
                         </span>
                       </div>
                     </SidebarMenuButton>
@@ -231,23 +226,26 @@ export function AdminShell({
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
-            {create ? (
-              <div className="ml-auto shrink-0">
-                <RecordSheet
-                  sheetId="create"
-                  title={create.title}
-                  description={create.description}
-                  op={create.op}
-                  wide={create.wide}
-                  trigger={
-                    <Button type="button">
-                      <HugeiconsIcon icon={Add01Icon} strokeWidth={2} data-icon="inline-start" />
-                      {create.trigger}
-                    </Button>
-                  }
-                >
-                  {create.fields}
-                </RecordSheet>
+            {actions || create ? (
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                {actions}
+                {create ? (
+                  <RecordSheet
+                    sheetId="create"
+                    title={create.title}
+                    description={create.description}
+                    op={create.op}
+                    wide={create.wide}
+                    trigger={
+                      <Button type="button">
+                        <HugeiconsIcon icon={Add01Icon} strokeWidth={2} data-icon="inline-start" />
+                        {create.trigger}
+                      </Button>
+                    }
+                  >
+                    {create.fields}
+                  </RecordSheet>
+                ) : null}
               </div>
             ) : null}
           </header>

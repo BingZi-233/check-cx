@@ -13,7 +13,7 @@ export const ADMIN_SECTIONS = [
   {
     id: "templates",
     label: "模板",
-    description: "请求头和 metadata 会合并进选用了该模板的检查。在连接里按模型选用。可以整包导入导出，也可以导入 Codex 导出的模型目录。",
+    description: "请求头和 metadata 会合并进选用了该模板的检查。在连接里按模型选用。可以整包导入导出，也可以导入 Codex 模型目录或 Claude 模板。",
     create: "新建模板",
     createTitle: "新建模板",
     createDescription: "请求头和 metadata 都是 JSON 对象。",
@@ -22,10 +22,10 @@ export const ADMIN_SECTIONS = [
   {
     id: "groups",
     label: "分组",
-    description: "公开面板按分组展示，成员只能管理自己的分组。",
+    description: "公开面板按分组展示。",
     create: "新建分组",
     createTitle: "新建分组",
-    createDescription: "分组名要和连接、成员账号上的分组一致。",
+    createDescription: "分组名要和连接上的分组一致。",
     saveOp: "save-group",
   },
   {
@@ -38,11 +38,20 @@ export const ADMIN_SECTIONS = [
     saveOp: "save-notification",
   },
   {
+    id: "visits",
+    label: "访问",
+    description: "公开页面的浏览量、来源、地区和设备，数据来自 Cloudflare Web Analytics。已配置的域名会加总。大约可查六个月，超过约 7 天的数字是抽样估计。",
+    create: "",
+    createTitle: "",
+    createDescription: "",
+    saveOp: "",
+  },
+  {
     id: "users",
-    label: "用户",
-    description: "邮箱需要和 GitHub 账号的主邮箱一致。",
-    create: "邀请用户",
-    createTitle: "邀请用户",
+    label: "管理员",
+    description: "能被邀请的都是管理员。邮箱需要和 GitHub 账号的主邮箱一致。",
+    create: "邀请管理员",
+    createTitle: "邀请管理员",
     createDescription: "保存后，这个邮箱可以用 GitHub 登录管理后台。",
     saveOp: "save-user",
   },
@@ -58,7 +67,7 @@ export const ADMIN_SECTIONS = [
   {
     id: "settings",
     label: "运行设置",
-    description: "检查进程按这些数值决定间隔、并发和保留时间。",
+    description: "检查间隔、并发、保留时间，以及 Cloudflare 访问统计。保存后以这里的值为准。",
     create: "",
     createTitle: "",
     createDescription: "",
@@ -77,11 +86,11 @@ export function sectionMeta(value: string) {
 }
 
 const STYLE_LABEL: Record<string, string> = {
-  "openai:chat": "Chat",
-  "openai:responses": "Responses",
+  "openai:openai-completions": "openai-completions",
+  "openai:openai-responses": "openai-responses",
   "anthropic:native": "Messages",
   "gemini:native": "原生",
-  "gemini:chat": "OpenAI 兼容",
+  "gemini:chat": "openai-completions",
 };
 
 export function apiStyleLabel(type: string, style: string): string {
@@ -103,11 +112,6 @@ export const LEVELS = [
   ["info", "提示"],
   ["warning", "注意"],
   ["error", "故障"],
-] as const;
-
-export const ROLES = [
-  ["member", "成员"],
-  ["admin", "管理员"],
 ] as const;
 
 export function maskKey(value: string): string {
@@ -139,10 +143,6 @@ export function noticeLabel(level: string): string {
   if (level === "error") return "故障";
   if (level === "warning") return "注意";
   return "提示";
-}
-
-export function roleLabel(role: string): string {
-  return role === "admin" ? "管理员" : "成员";
 }
 
 export function readNotice(search: Record<string, string | string[] | undefined>) {

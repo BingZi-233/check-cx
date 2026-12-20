@@ -7,6 +7,7 @@ import pLimit from "p-limit";
 import {
   DEGRADED_THRESHOLD_MS,
   HEALTH_CHECK_TIMEOUT_MS,
+  canonicalApiStyle,
   type HealthStatus,
   type ResolvedCheckTarget,
 } from "@check-cx/domain";
@@ -115,7 +116,9 @@ function createModel(target: ResolvedCheckTarget) {
   const baseURL = providerBaseURL(endpoint);
   if (target.type === "openai") {
     const provider = createOpenAI({ apiKey: target.apiKey, baseURL, fetch: fetchImpl });
-    const model = target.apiStyle === "responses" ? provider.responses(modelId) : provider.chat(modelId);
+    // 旧库里的 responses 会先收成 openai-responses，再走 Responses API。
+    const style = canonicalApiStyle("openai", target.apiStyle);
+    const model = style === "openai-responses" ? provider.responses(modelId) : provider.chat(modelId);
     return { model, reasoningEffort };
   }
   if (target.type === "anthropic") {

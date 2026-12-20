@@ -1,100 +1,107 @@
 # 扩展检查器
 
-新的检查实现在 `packages/checker`。下面是迁移前的说明，接口名称仍可作为行为参考。
+新的检查实现在 `packages/checker`。页面请求不调用模型，检查只在 `apps/worker` 里跑。
 
 # 扩展 Provider 与官方状态
 
-本文档说明如何在当前架构下新增 Provider 类型或接入官方状态检查。请先评估是否真的需要新增类型：
+先评估是否真的需要新增类型：
 
-- 若目标服务兼容 OpenAI Chat/Responses 接口，可直接使用 `type = openai` 并配置对应 `endpoint`，无需新增代码。
-- 仅当接口协议与现有 Provider 明显不同，才需要新增 Provider 类型。
+- 若目标服务兼容 OpenAI Chat Completions 或 Responses，直接用 `type = openai` 并配置对应地址，不必改代码。
+- 仅当协议与现有 Provider 明显不同，才新增 Provider 类型。
+
+当前类型在 `packages/domain`：`openai`、`anthropic`、`gemini`。接口名在 `API_STYLES`：
+
+- openai：`openai-completions`、`openai-responses`
+- anthropic：`native`
+- gemini：`native`、`chat`（OpenAI 兼容）
 
 ## 1. 扩展 Provider 类型
 
-### 1.1 数据库枚举与 Schema
+### 1.1 数据库
 
-`check_configs.type` 使用 Supabase 枚举 `provider_type`。新增 Provider 必须更新数据库：
+类型存在普通文本列里，没有 Postgres 枚举。新增类型时改：
 
-- `supabase/schema.sql` 与 `supabase/schema-dev.sql`
-- 新建迁移：`ALTER TYPE public.provider_type ADD VALUE ...`（dev schema 同步）
+- `packages/domain/src/index.ts` 的 `ProviderType`、`API_STYLES`、`defaultApiStyle`、`isProviderType`
+- `packages/migrate/src/sql` 里给 `check_connections.type`、`check_models.type`、`check_request_templates.type` 放宽 `CHECK`，并更新 `check_connections` 的 `api_style` 约束
 
-### 1.2 类型与 UI 标识
+连接上的类型和接口在 `check_connections.type`、`check_connections.api_style`。模型名在 `check_models`。一条被检测的模型是 `check_configs` 的一行，模板挂在 `check_configs.template_id`。
 
-修改以下文件：
+### 1.2 管理后台
 
-- `lib/types/provider.ts`：扩展 `ProviderType` 与 `DEFAULT_ENDPOINTS`
-- `lib/core/status.ts`：补充 `PROVIDER_LABEL`
-- `components/provider-icon.tsx`：为新 Provider 提供图标（或明确使用占位图标）
+`apps/web/components/admin/meta.ts` 的 `PROVIDERS` 和 `apiStyleLabel` 要补上新类型和接口名。连接表单会按这些选项展示。
 
 ## 2. 实现健康检查
 
-健康检查由 `lib/providers/ai-sdk-check.ts` 统一负责。
+健康检查由 `packages/checker/src/run.ts` 的 `createModel` 负责。
 
 步骤：
 
-1. 在 `createModel` 中新增 `case`，返回 AI SDK 模型实例。
-2. 选择合适的 Provider SDK（如 `@ai-sdk/openai-compatible`）。
-3. 如需自定义请求头与请求体参数，放到 `check_request_templates`，再由 `check_configs.template_id` 绑定到连接上的某个模型。
+1. 在 `createModel` 中新增分支，返回 AI SDK 模型。
+2. 选择对应的 Provider SDK。OpenAI 兼容接口可用 `@ai-sdk/openai-compatible`。
+3. 自定义请求头和 metadata 放在 `check_request_templates`，再绑到该连接模型的 `check_configs.template_id`。
+4. 若新类型也要在后台拉取模型列表，同时改 `packages/checker/src/models.ts`。
 
 示例结构（仅示意）：
 
 ```ts
-case "myvendor": {
+if (target.type === "myvendor") {
   const provider = createOpenAICompatible({
     name: "myvendor",
-    apiKey: config.apiKey,
+    apiKey: target.apiKey,
     baseURL,
-    fetch: customFetch,
+    fetch: fetchImpl,
   });
-  return { model: provider(modelId), reasoningEffort: undefined, isResponses: false };
+  return { model: provider(modelId), reasoningEffort: undefined };
 }
 ```
 
-如果 Provider 不支持流式输出或行为异常，请直接在 `ai-sdk-check.ts` 内处理错误与超时分支，保持返回结构不变。
+超时、错误和密钥脱敏继续走 `run.ts` 与 `sanitize.ts`，不要把 API key 写进返回消息。
 
 ## 3. 官方状态检查（可选）
 
-官方状态检查位于 `lib/official-status/`。
+官方状态在 `packages/official-status/src/index.ts`。worker 在 `apps/worker/src/index.ts` 里按间隔调用 `checkOpenAIStatus` 和 `checkAnthropicStatus`，再写入 `saveOfficialStatus`。
 
 步骤：
 
-1. 新增 `lib/official-status/<provider>.ts`，实现 `check<Provider>Status()`。
-2. 在 `lib/official-status/index.ts` 注册新方法。
-3. 在 `lib/core/official-status-poller.ts` 的 `allTypes` 列表中加入新类型。
+1. 在 `packages/official-status/src/index.ts` 增加 `check<Provider>Status()`。
+2. 在 worker 的官方状态刷新里调用它，并用稳定的 provider 名保存。
 
-## 4. 数据库配置
+## 4. 配置
 
-新增 Provider 后，插入配置：
+优先在管理后台新建连接、拉取模型并勾选。需要手写 SQL 时：
 
 ```sql
--- 1) 注册模板
 INSERT INTO check_request_templates (name, type)
-VALUES ('myvendor-default', 'myvendor')
-ON CONFLICT (name) DO NOTHING;
+VALUES ('myvendor-default', 'myvendor');
 
--- 2) 注册模型。模板不挂在模型上，而挂在下面的 check_configs.template_id。
 INSERT INTO check_models (type, model)
-VALUES ('myvendor', 'my-model')
-ON CONFLICT (type, model) DO NOTHING;
+VALUES ('myvendor', 'my-model');
 
--- 3) 绑定到配置实例
-INSERT INTO check_configs (name, type, model_id, endpoint, api_key, enabled)
-SELECT 'MyVendor 主力',
-       'myvendor',
-       id,
-       'https://api.myvendor.com/v1/chat/completions',
-       'sk-xxx',
-       true
-FROM check_models
-WHERE type = 'myvendor'
-  AND model = 'my-model';
+-- 先完成上面的类型 CHECK 迁移，再插入。
+INSERT INTO check_connections (name, type, api_style, endpoint, api_key, enabled, group_name)
+VALUES (
+  'MyVendor 主力',
+  'myvendor',
+  'openai-completions',
+  'https://api.myvendor.com/v1',
+  'sk-xxx',
+  true,
+  'myvendor'
+);
+
+INSERT INTO check_configs (connection_id, model_id, template_id, enabled)
+SELECT c.id, m.id, t.id, true
+FROM check_connections c
+JOIN check_models m ON m.type = 'myvendor' AND m.model = 'my-model'
+JOIN check_request_templates t ON t.name = 'myvendor-default' AND t.type = 'myvendor'
+WHERE c.name = 'MyVendor 主力';
 ```
 
-如果某个连接上的模型需要默认参数，请更新 `check_request_templates.request_header` / `check_request_templates.metadata`，再把模板绑定到该连接模型的 `check_configs.template_id`。
+密钥只写在 `check_connections.api_key`。
 
 ## 5. 验证清单
 
-- 轮询日志出现新 Provider 记录
-- Dashboard 卡片可见并显示延迟
+- worker 日志出现新模型的检查记录
+- 公开面板能看到该模型与延迟
 - 官方状态（若已实现）显示正确
-- 状态 API `GET /api/v1/status` 返回新 Provider
+- `GET /api/v1/status` 返回新模型

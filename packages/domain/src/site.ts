@@ -23,6 +23,7 @@ export type SiteImageMime = (typeof SITE_IMAGE_MIMES)[number];
 export interface SiteFooterLink {
   text: string;
   url: string;
+  iconUrl: string | null;
 }
 
 const INK = "#15201b";
@@ -48,17 +49,7 @@ function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
 }
 
 function isWebp(bytes: Uint8Array): boolean {
-  return (
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  );
+  return startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes.subarray(8), [0x57, 0x45, 0x42, 0x50]);
 }
 
 function isSvg(bytes: Uint8Array): boolean {
@@ -107,29 +98,27 @@ export function acceptSiteImage(bytes: Uint8Array, declaredMime: string): SiteIm
   return sniffed;
 }
 
-export function parseSiteTitle(input: string): string {
+function siteText(input: string, label: string, max: number, required = false): string {
   const value = input.trim();
-  if (!value) throw new Error("站点标题不能为空");
-  if (chars(value) > SITE_TITLE_MAX) throw new Error(`站点标题不能超过 ${SITE_TITLE_MAX} 个字符`);
+  if (required && !value) throw new Error(`${label}不能为空`);
+  if (chars(value) > max) throw new Error(`${label}不能超过 ${max} 个字符`);
   return value;
+}
+
+export function parseSiteTitle(input: string): string {
+  return siteText(input, "站点标题", SITE_TITLE_MAX, true);
 }
 
 export function parseSiteDescription(input: string): string {
-  const value = input.trim();
-  if (chars(value) > SITE_DESCRIPTION_MAX) throw new Error(`站点描述不能超过 ${SITE_DESCRIPTION_MAX} 个字符`);
-  return value;
+  return siteText(input, "站点描述", SITE_DESCRIPTION_MAX);
 }
 
 export function parseSiteFooterText(input: string): string {
-  const value = input.trim();
-  if (chars(value) > SITE_FOOTER_TEXT_MAX) throw new Error(`页脚文字不能超过 ${SITE_FOOTER_TEXT_MAX} 个字符`);
-  return value;
+  return siteText(input, "页脚文字", SITE_FOOTER_TEXT_MAX);
 }
 
 export function parsePublicHttpUrl(input: string, label: string): string {
-  const trimmed = input.trim();
-  if (!trimmed) throw new Error(`${label}不能为空`);
-  if (chars(trimmed) > SITE_URL_MAX) throw new Error(`${label}不能超过 ${SITE_URL_MAX} 个字符`);
+  const trimmed = siteText(input, label, SITE_URL_MAX, true);
   let url: URL;
   try {
     url = new URL(trimmed);
@@ -143,15 +132,22 @@ export function parsePublicHttpUrl(input: string, label: string): string {
   return url.href;
 }
 
-export function parseFooterLinks(pairs: Array<{ text: string; url: string }>): SiteFooterLink[] {
+export function parseFooterLinks(
+  pairs: Array<{ text: string; url: string; icon?: string; iconUrl?: string | null }>,
+): SiteFooterLink[] {
   const links: SiteFooterLink[] = [];
   for (const pair of pairs) {
     const text = pair.text.trim();
     const url = pair.url.trim();
-    if (!text && !url) continue;
+    const icon = (pair.icon ?? pair.iconUrl ?? "").trim();
+    if (!text && !url && !icon) continue;
     if (!text || !url) throw new Error("页脚链接需要同时填写文字和地址");
     if (chars(text) > SITE_LINK_TEXT_MAX) throw new Error(`页脚链接文字不能超过 ${SITE_LINK_TEXT_MAX} 个字符`);
-    links.push({ text, url: parsePublicHttpUrl(url, "页脚链接") });
+    links.push({
+      text,
+      url: parsePublicHttpUrl(url, "页脚链接"),
+      iconUrl: icon ? parsePublicHttpUrl(icon, "页脚图标") : null,
+    });
   }
   if (links.length > SITE_FOOTER_LINKS_MAX) throw new Error(`页脚链接不能超过 ${SITE_FOOTER_LINKS_MAX} 个`);
   return links;
@@ -163,15 +159,25 @@ export function readFooterLinks(value: unknown): SiteFooterLink[] {
   const links: SiteFooterLink[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object") continue;
-    const record = item as { text?: unknown; url?: unknown };
+    const record = item as { text?: unknown; url?: unknown; iconUrl?: unknown };
     if (typeof record.text !== "string" || typeof record.url !== "string") continue;
     const text = record.text.trim();
     if (!text || chars(text) > SITE_LINK_TEXT_MAX) continue;
+    let url: string;
     try {
-      links.push({ text, url: parsePublicHttpUrl(record.url, "页脚链接") });
+      url = parsePublicHttpUrl(record.url, "页脚链接");
     } catch {
       continue;
     }
+    let iconUrl: string | null = null;
+    if (typeof record.iconUrl === "string" && record.iconUrl.trim()) {
+      try {
+        iconUrl = parsePublicHttpUrl(record.iconUrl, "页脚图标");
+      } catch {
+        iconUrl = null;
+      }
+    }
+    links.push({ text, url, iconUrl });
     if (links.length === SITE_FOOTER_LINKS_MAX) break;
   }
   return links;

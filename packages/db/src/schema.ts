@@ -139,6 +139,13 @@ export const runtimeSettings = pgTable("runtime_settings", {
   concurrency: integer("concurrency").notNull(),
   retentionDays: integer("retention_days").notNull(),
   officialStatusIntervalSeconds: integer("official_status_interval_seconds").notNull(),
+  cloudflareApiToken: text("cloudflare_api_token").notNull().default(""),
+  cloudflareAccountId: text("cloudflare_account_id").notNull().default(""),
+  cloudflareSiteTag: text("cloudflare_site_tag").notNull().default(""),
+  cloudflareBeaconToken: text("cloudflare_beacon_token").notNull().default(""),
+  cloudflareHost: text("cloudflare_host").notNull().default(""),
+  cloudflareAliases: text("cloudflare_aliases").notNull().default(""),
+  cloudflareSeeded: boolean("cloudflare_seeded").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

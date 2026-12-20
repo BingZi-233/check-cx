@@ -18,9 +18,15 @@ dist
 *.swo
 
 # Environment (不应打包进镜像)
+# apps/web/.env.local 是指向仓库根 .env.local 的符号链接。
+# 根上的 .env.local 规则盖不住它；打进镜像后目标不存在，
+# next build 扫描目录时会对断链 stat 并失败。
 .env
 .env.local
 .env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
 
 # Misc
 *.log

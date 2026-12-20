@@ -71,7 +71,7 @@ export function RecordSheet({
   deleteOp?: string;
   deleteTitle?: string;
   deleteDescription?: string;
-  wide?: boolean;
+  wide?: boolean | "json";
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -87,16 +87,21 @@ export function RecordSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       {trigger ? <SheetTrigger asChild>{trigger}</SheetTrigger> : null}
-      <SheetContent className={cn("gap-0 overflow-hidden p-0 data-[side=right]:w-full", wide ? "data-[side=right]:sm:max-w-xl" : "data-[side=right]:sm:max-w-lg")}>
-        <form action="/api/admin" method="post" className="flex min-h-0 flex-1 flex-col">
+      <SheetContent className={cn(
+        "gap-0 overflow-hidden p-0 data-[side=right]:w-full",
+        wide === "json"
+          ? "min-w-0 data-[side=right]:sm:inset-y-4 data-[side=right]:sm:right-4 data-[side=right]:sm:h-auto data-[side=right]:sm:max-h-[calc(100svh-2rem)] data-[side=right]:sm:w-[min(42rem,calc(100vw-2rem))] data-[side=right]:sm:max-w-[min(42rem,calc(100vw-2rem))] data-[side=right]:sm:rounded-lg data-[side=right]:sm:border"
+          : wide ? "data-[side=right]:sm:max-w-xl" : "data-[side=right]:sm:max-w-lg",
+      )}>
+        <form action="/api/admin" method="post" className="flex min-h-0 min-w-0 flex-1 flex-col">
           <input type="hidden" name="op" value={op} />
           {recordId ? <input type="hidden" name="id" value={recordId} /> : null}
           <SheetHeader className="shrink-0 border-b pr-12">
             <SheetTitle>{title}</SheetTitle>
             <SheetDescription>{description}</SheetDescription>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="flex flex-col gap-6 px-6 pt-4 pb-6">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+            <div className="flex min-w-0 flex-col gap-6 px-6 pt-4 pb-6">
               {children}
               {deleteOp && recordId && deleteTitle && deleteDescription ? (
                 <div className="flex flex-col gap-3 border-t pt-4">

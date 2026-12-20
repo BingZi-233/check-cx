@@ -12,6 +12,7 @@ import {
   listConnections,
   listTemplateModelNames,
   listTemplates,
+  getRuntimeSettings,
   saveRuntimeSettings,
   saveSiteSettings,
   upsertAdminUser,
@@ -33,6 +34,7 @@ import {
   parseSiteTitle,
   parseThemeColor,
   templateBundle,
+  claudeProbeTemplates,
   templatesFromBundle,
   templatesFromCatalog,
   SITE_IMAGE_MAX_BYTES,
@@ -97,21 +99,7 @@ export async function exportTemplateBundle(): Promise<{ filename: string; body: 
 
 export async function handleAdminAction(actor: Actor, form: FormData): Promise<void> {
   const op = text(form, "op");
-  const adminOnly = new Set([
-    "save-template",
-    "import-templates",
-    "import-template-bundle",
-    "delete-template",
-    "save-group",
-    "delete-group",
-    "save-notification",
-    "delete-notification",
-    "save-user",
-    "delete-user",
-    "save-settings",
-    "save-site",
-  ]);
-  if (adminOnly.has(op) && actor.role !== "admin") throw new Error("需要管理员权限");
+  if (actor.role !== "admin") throw new Error("需要管理员权限");
 
   if (op === "save-template") {
     await upsertTemplate({
@@ -121,6 +109,10 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
       requestHeader: headerRecord(text(form, "requestHeader")),
       metadata: jsonRecord(text(form, "metadata")),
     });
+    return;
+  }
+  if (op === "import-claude-templates") {
+    await importCatalogTemplates(claudeProbeTemplates());
     return;
   }
   if (op === "import-templates") {
@@ -258,36 +250,49 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
   }
   if (op === "delete-notification") return deleteNotification(text(form, "id"));
   if (op === "save-user") {
-    const role = text(form, "role");
-    if (role !== "admin" && role !== "member") throw new Error("角色无效");
     await upsertAdminUser({
       id: text(form, "id") || undefined,
       email: text(form, "email"),
-      role,
-      groupName: text(form, "groupName") || null,
+      role: "admin",
+      groupName: null,
       isActive: form.get("isActive") === "on",
     });
     return;
   }
   if (op === "delete-user") return deleteAdminUser(text(form, "id"));
   if (op === "save-settings") {
+    const current = await getRuntimeSettings();
+    const clearToken = form.get("clearCloudflareApiToken") === "on";
+    const typedToken = text(form, "cloudflareApiToken");
     await saveRuntimeSettings({
       pollIntervalSeconds: Number(text(form, "pollIntervalSeconds")),
       concurrency: Number(text(form, "concurrency")),
       retentionDays: Number(text(form, "retentionDays")),
       officialStatusIntervalSeconds: Number(text(form, "officialStatusIntervalSeconds")),
+      apiToken: clearToken ? "" : typedToken || current.apiToken,
+      accountId: text(form, "cloudflareAccountId"),
+      siteTag: text(form, "cloudflareSiteTag"),
+      beaconToken: text(form, "cloudflareBeaconToken"),
+      host: text(form, "cloudflareHost"),
+      aliases: text(form, "cloudflareAliases"),
+      cloudflareSeeded: true,
     });
     return;
   }
   if (op === "save-site") {
     const texts = form.getAll("footerLinkText").map((item) => String(item));
     const urls = form.getAll("footerLinkUrl").map((item) => String(item));
-    if (texts.length !== urls.length) throw new Error("页脚链接无效");
+    const icons = form.getAll("footerLinkIcon").map((item) => String(item));
+    if (texts.length !== urls.length || texts.length !== icons.length) throw new Error("页脚链接无效");
     await saveSiteSettings({
       title: parseSiteTitle(text(form, "title")),
       description: parseSiteDescription(text(form, "description")),
       footerText: parseSiteFooterText(text(form, "footerText")),
-      footerLinks: parseFooterLinks(texts.map((label, index) => ({ text: label, url: urls[index] ?? "" }))),
+      footerLinks: parseFooterLinks(texts.map((label, index) => ({
+        text: label,
+        url: urls[index] ?? "",
+        icon: icons[index] ?? "",
+      }))),
       themeColor: parseThemeColor(text(form, "themeColor")),
       logo: await readAsset(form, "logo", "Logo"),
       favicon: await readAsset(form, "favicon", "Favicon"),

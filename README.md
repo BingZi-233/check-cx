@@ -15,7 +15,7 @@ Check CX continuously probes the availability and latency of AI model APIs like 
 ## Why Check CX
 
 - **Relay providers are flaky, and you never know which hop is the problem.** Check CX sends real model requests, measuring end-to-end availability — not just whether the port answers.
-- **Some relays return fake responses to fool health checkers.** Every Check CX probe is a randomly generated language challenge; a wrong answer marks the endpoint as down — canned-text fake proxies can't hide.
+- **Some relays return fake responses to fool health checkers.** Every probe is a new question in ordinary user wording. A reply that misses the one correct word marks the endpoint down — canned text can't hide.
 - **When users report issues, you need evidence.** 7/15/30-day uptime stats and a history timeline turn "occasional timeouts" into a quantifiable curve.
 - **You need a status page you can put on your site.** Grouped views, website links, and a public read-only status API — works out of the box.
 
@@ -27,7 +27,7 @@ No fake probes — every check is a real streaming model call, capturing the tru
 
 ### 🧠 Random Challenge Validation — Built to Catch Fake Relays
 
-Each check generates a fresh language challenge on the fly (category selection or reading comprehension) and requires the model to produce the one correct answer. Random guessing almost never passes — proxies that return canned text get exposed on the spot.
+Each check asks something a person would actually type — a short sorting question, a detail from a note, or a name they just chose — and the wording changes every time. The model has to answer with the one correct word. Canned replies and copies of the prompt fail.
 
 ### 📈 History Timeline & Uptime Stats
 
@@ -91,11 +91,9 @@ pnpm dev
 pnpm worker
 ```
 
-To import an existing Supabase database, set `SOURCE_DATABASE_URL` and `DATABASE_URL`, then run `pnpm migrate:supabase`. Primary keys are preserved. Supabase Auth user ids are not.
-
 ## Admin
 
-Connections, templates, groups, notifications, invites, and runtime settings live at `/admin`. Each checked model on a connection can use its own request template. Members can manage only their own group.
+Connections, templates, groups, notifications, visits, admins, site, and runtime settings live at `/admin`. Each checked model on a connection can use its own request template. Anyone who can sign in to the admin is an admin.
 
 ## Configuration
 

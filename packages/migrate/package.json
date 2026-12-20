@@ -8,12 +8,11 @@
   },
   "scripts": {
     "start": "tsx src/cli.ts",
-    "migrate:supabase": "tsx src/migrate-from-supabase.ts"
+    "test": "node --experimental-strip-types --test src/*.test.ts"
   },
   "dependencies": {
     "@check-cx/db": "workspace:*",
     "@check-cx/domain": "workspace:*",
-    "postgres": "^3.4.7",
     "tsx": "^4.20.5"
   }
 }

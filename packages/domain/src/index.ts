@@ -97,24 +97,31 @@ export function pollIntervalLabel(seconds: number): string {
   return `${seconds} 秒`;
 }
 
+export const RUNTIME_LIMITS = {
+  pollIntervalSeconds: { min: 15, max: 600 },
+  concurrency: { min: 1, max: 50 },
+  retentionDays: { min: 7, max: 365 },
+  officialStatusIntervalSeconds: { min: 60, max: 3600 },
+} as const;
+
 export function clampPollIntervalSeconds(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_POLL_INTERVAL_SECONDS;
-  return Math.max(15, Math.min(600, Math.round(value)));
+  return clamp(value, DEFAULT_POLL_INTERVAL_SECONDS, RUNTIME_LIMITS.pollIntervalSeconds);
 }
 
 export function clampConcurrency(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_CONCURRENCY;
-  return Math.max(1, Math.min(50, Math.round(value)));
+  return clamp(value, DEFAULT_CONCURRENCY, RUNTIME_LIMITS.concurrency);
 }
 
 export function clampRetentionDays(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_RETENTION_DAYS;
-  return Math.max(7, Math.min(365, Math.round(value)));
+  return clamp(value, DEFAULT_RETENTION_DAYS, RUNTIME_LIMITS.retentionDays);
 }
 
 export function clampOfficialIntervalSeconds(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS;
-  return Math.max(60, Math.min(3600, Math.round(value)));
+  return clamp(value, DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS, RUNTIME_LIMITS.officialStatusIntervalSeconds);
+}
+
+function clamp(value: number, fallback: number, { min, max }: { min: number; max: number }): number {
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
 }
 
 export function emptyStatistics(): ProviderStatistics {
@@ -133,55 +140,25 @@ export function emptyStatistics(): ProviderStatistics {
 
 /** 与现有 /api/v1/status 一致：error 与 maintenance 不进入分项计数。 */
 export function statisticsFromTimeline(items: TimelinePoint[]): ProviderStatistics {
-  if (items.length === 0) return emptyStatistics();
-
-  let operationalCount = 0;
-  let degradedCount = 0;
-  let failedCount = 0;
-  let validationFailedCount = 0;
-  const latencies: number[] = [];
-
-  for (const item of items) {
-    switch (item.status) {
-      case "operational":
-        operationalCount += 1;
-        break;
-      case "degraded":
-        degradedCount += 1;
-        break;
-      case "failed":
-        failedCount += 1;
-        break;
-      case "validation_failed":
-        validationFailedCount += 1;
-        break;
-      default:
-        break;
-    }
-    if (item.latencyMs !== null) latencies.push(item.latencyMs);
+  const stats = emptyStatistics();
+  stats.totalChecks = items.length;
+  if (!items.length) return stats;
+  let sum = 0;
+  let count = 0;
+  for (const { status, latencyMs } of items) {
+    if (status === "operational") stats.operationalCount++;
+    else if (status === "degraded") stats.degradedCount++;
+    else if (status === "failed") stats.failedCount++;
+    else if (status === "validation_failed") stats.validationFailedCount++;
+    if (latencyMs === null) continue;
+    count++;
+    sum += latencyMs;
+    stats.minLatencyMs = Math.min(stats.minLatencyMs ?? latencyMs, latencyMs);
+    stats.maxLatencyMs = Math.max(stats.maxLatencyMs ?? latencyMs, latencyMs);
   }
-
-  const successRate = Math.round(((operationalCount + degradedCount) / items.length) * 100 * 100) / 100;
-  let avgLatencyMs: number | null = null;
-  let minLatencyMs: number | null = null;
-  let maxLatencyMs: number | null = null;
-  if (latencies.length > 0) {
-    avgLatencyMs = Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length);
-    minLatencyMs = Math.min(...latencies);
-    maxLatencyMs = Math.max(...latencies);
-  }
-
-  return {
-    totalChecks: items.length,
-    operationalCount,
-    degradedCount,
-    failedCount,
-    validationFailedCount,
-    successRate,
-    avgLatencyMs,
-    minLatencyMs,
-    maxLatencyMs,
-  };
+  stats.successRate = Math.round(((stats.operationalCount + stats.degradedCount) / items.length) * 100 * 100) / 100;
+  stats.avgLatencyMs = count ? Math.round(sum / count) : null;
+  return stats;
 }
 
 export function presentPoint(point: TimelinePoint, isMaintenance: boolean): TimelinePoint {
@@ -192,49 +169,30 @@ export function presentPoint(point: TimelinePoint, isMaintenance: boolean): Time
 export function summarizeProviders(
   providers: Array<Pick<ProviderStatus, "latest">>,
 ): StatusSummary {
-  let operational = 0;
-  let degraded = 0;
-  let failed = 0;
-  let validationFailed = 0;
-  let maintenance = 0;
-  const latencies: number[] = [];
-
-  for (const provider of providers) {
-    if (!provider.latest) continue;
-    switch (provider.latest.status) {
-      case "operational":
-        operational += 1;
-        break;
-      case "degraded":
-        degraded += 1;
-        break;
-      case "failed":
-        failed += 1;
-        break;
-      case "validation_failed":
-        validationFailed += 1;
-        break;
-      case "maintenance":
-        maintenance += 1;
-        break;
-      default:
-        break;
-    }
-    if (provider.latest.latencyMs !== null) latencies.push(provider.latest.latencyMs);
-  }
-
-  return {
+  const summary: StatusSummary = {
     total: providers.length,
-    operational,
-    degraded,
-    failed,
-    validationFailed,
-    maintenance,
-    avgLatencyMs:
-      latencies.length > 0
-        ? Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length)
-        : null,
+    operational: 0,
+    degraded: 0,
+    failed: 0,
+    validationFailed: 0,
+    maintenance: 0,
+    avgLatencyMs: null,
   };
+  let sum = 0;
+  let count = 0;
+  for (const { latest } of providers) {
+    if (!latest) continue;
+    const { status, latencyMs } = latest;
+    if (status === "validation_failed") summary.validationFailed++;
+    else if (status === "operational" || status === "degraded" || status === "failed" || status === "maintenance") {
+      summary[status]++;
+    }
+    if (latencyMs === null) continue;
+    sum += latencyMs;
+    count++;
+  }
+  summary.avgLatencyMs = count ? Math.round(sum / count) : null;
+  return summary;
 }
 
 export function availabilityPct(operationalCount: number, totalChecks: number): number | null {
@@ -257,10 +215,10 @@ export interface RequestTemplateShape {
   metadata?: Record<string, unknown> | null;
 }
 
-export type ApiStyle = "chat" | "responses" | "native";
+export type ApiStyle = "openai-completions" | "openai-responses" | "chat" | "native";
 
 export const API_STYLES: Record<ProviderType, readonly ApiStyle[]> = {
-  openai: ["chat", "responses"],
+  openai: ["openai-completions", "openai-responses"],
   anthropic: ["native"],
   gemini: ["native", "chat"],
 };
@@ -295,7 +253,7 @@ export function typesMatch(configType: string, modelType: string, templateType?:
   return true;
 }
 
-export type Role = "admin" | "member";
+export type Role = "admin";
 
 export interface Actor {
   id: string;
@@ -304,9 +262,8 @@ export interface Actor {
   groupName: string | null;
 }
 
-export function canManageGroup(actor: Actor, groupName: string | null): boolean {
-  if (actor.role === "admin") return true;
-  return Boolean(groupName) && actor.groupName === groupName;
+export function canManageGroup(actor: Actor, _groupName: string | null): boolean {
+  return actor.role === "admin";
 }
 
 export function pushTimeline(existing: TimelinePoint[], point: TimelinePoint): TimelinePoint[] {
@@ -318,12 +275,23 @@ export function isProviderType(value: string): value is ProviderType {
 }
 
 export function defaultApiStyle(type: ProviderType): ApiStyle {
-  if (type === "openai") return "chat";
+  if (type === "openai") return "openai-completions";
   return "native";
 }
 
+/** 旧数据里的 chat / responses 仍可读，保存时收成现在的协议名。 */
+export function canonicalApiStyle(type: ProviderType, style: string): ApiStyle | null {
+  if (type === "openai") {
+    if (style === "chat" || style === "openai-completions") return "openai-completions";
+    if (style === "responses" || style === "openai-responses") return "openai-responses";
+    return null;
+  }
+  if ((API_STYLES[type] as readonly string[]).includes(style)) return style as ApiStyle;
+  return null;
+}
+
 export function isApiStyleFor(type: ProviderType, style: string): style is ApiStyle {
-  return (API_STYLES[type] as readonly string[]).includes(style);
+  return canonicalApiStyle(type, style) !== null;
 }
 
 const LEGACY_ENDPOINT_SUFFIX =
@@ -332,7 +300,7 @@ const LEGACY_ENDPOINT_SUFFIX =
 /** 从旧的完整请求地址推断接口。已经是 baseURL 时不要再调用。 */
 export function inferApiStyle(type: ProviderType, endpoint: string): ApiStyle {
   const path = endpoint.trim().split(/[?#]/)[0].replace(/\/+$/, "");
-  if (type === "openai") return /\/responses$/.test(path) ? "responses" : "chat";
+  if (type === "openai") return /\/responses$/.test(path) ? "openai-responses" : "openai-completions";
   if (type === "anthropic") return "native";
   return /\/models\/[^/:]+:(?:generateContent|streamGenerateContent)$/.test(path) ? "native" : "chat";
 }
@@ -375,13 +343,11 @@ function withoutModelSuffix(name: string, model: string): string {
 
 /** 同一连接的旧配置名：去掉「 / 模型」后若一致就用它，否则用第一条去掉后缀后的名称。调用方按创建时间排好序。 */
 export function connectionNameFromConfigs(rows: Array<{ name: string; model: string }>): string {
-  const labeled = rows
-    .map((row) => ({ raw: row.name.trim(), stripped: withoutModelSuffix(row.name, row.model) }))
-    .filter((row) => row.raw || row.stripped);
-  if (labeled.length === 0) return "";
-  const stripped = labeled.map((row) => row.stripped).filter(Boolean);
-  if (new Set(stripped).size === 1) return stripped[0] ?? labeled[0].raw;
-  return stripped[0] || labeled[0].raw;
+  for (const row of rows) {
+    const name = withoutModelSuffix(row.name, row.model);
+    if (name) return name;
+  }
+  return "";
 }
 
 /** 面板上一个被检测模型的显示名。 */
@@ -419,7 +385,30 @@ export {
   themeForeground,
 } from "./site.ts";
 export type { SiteFooterLink, SiteImageMime } from "./site.ts";
-export { templatesFromCatalog } from "./catalog-import.ts";
+export { claudeProbeTemplates, templatesFromCatalog } from "./catalog-import.ts";
 export type { CatalogTemplate } from "./catalog-import.ts";
 export { templateBundle, templatesFromBundle } from "./template-bundle.ts";
 export type { TemplateBundleItem } from "./template-bundle.ts";
+export {
+  DEFAULT_VISIT_LIMITS,
+  VISIT_CHUNK_DAYS,
+  VISIT_OFFSET_MINUTES,
+  VISIT_PERIODS,
+  VISIT_RANK_LIMIT,
+  addISODays,
+  chartVisitDays,
+  clampVisitDays,
+  fillVisitDays,
+  isPublicVisitPath,
+  mergeVisitSlices,
+  parseVisitPeriod,
+  readGraphqlError,
+  readVisitLimits,
+  readVisitSlice,
+  splitInclusiveDates,
+  visitPeriodDays,
+  zonedISODate,
+} from "./visits.ts";
+export type { VisitDay, VisitPeriod, VisitQueryLimits, VisitRank, VisitSlice } from "./visits.ts";
+export { analyticsSiteForHost, analyticsSites, normalizeAnalyticsConfig, resolveAnalyticsConfig } from "./analytics-sites.ts";
+export type { AnalyticsBeaconSite, AnalyticsConfig } from "./analytics-sites.ts";

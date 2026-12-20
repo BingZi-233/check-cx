@@ -1,4 +1,4 @@
-/** Codex Responses 正文。模板 metadata 带上 input 和 client_metadata 时，检查请求改用这套字段。 */
+/** Codex Responses 正文。模板 input 是对话之前的前缀，探活只在后面追加用户消息。 */
 export function requestBody(
   sdkBody: Record<string, unknown>,
   metadata: Record<string, unknown> | null,
@@ -9,8 +9,29 @@ export function requestBody(
     const codex = codexRequestBody(sdkBody, metadata);
     if (codex) return codex;
   }
+  if (pathname.endsWith("/chat/completions")) {
+    const chat = Object.fromEntries(Object.entries(metadata).filter(([key]) => !RESPONSES_ONLY.has(key)));
+    return { ...sdkBody, ...chat };
+  }
   return { ...sdkBody, ...metadata };
 }
+
+const RESPONSES_ONLY = new Set([
+  "input",
+  "client_metadata",
+  "instructions",
+  "include",
+  "prompt_cache_key",
+  "text",
+  "store",
+  "parallel_tool_calls",
+  "tool_choice",
+  "tools",
+  "output_config",
+  "thinking",
+  "system",
+  "max_tokens",
+]);
 
 function codexRequestBody(sdkBody: Record<string, unknown>, metadata: Record<string, unknown>): Record<string, unknown> | null {
   if (!Array.isArray(metadata.input) || !isRecord(metadata.client_metadata)) return null;
@@ -29,7 +50,10 @@ function codexRequestBody(sdkBody: Record<string, unknown>, metadata: Record<str
   if (metadata.reasoning !== undefined) body.reasoning = metadata.reasoning;
   if (metadata.store !== undefined) body.store = metadata.store;
   if (metadata.include !== undefined) body.include = metadata.include;
+  if (typeof metadata.instructions === "string" && metadata.instructions !== "") body.instructions = metadata.instructions;
+  if (metadata.service_tier !== undefined) body.service_tier = metadata.service_tier;
   if (metadata.prompt_cache_key !== undefined) body.prompt_cache_key = metadata.prompt_cache_key;
+  if (metadata.text !== undefined) body.text = metadata.text;
   body.client_metadata = metadata.client_metadata;
   return body;
 }

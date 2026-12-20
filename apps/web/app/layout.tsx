@@ -1,8 +1,11 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Metadata } from "next";
 import { Instrument_Sans, Martian_Mono, Noto_Sans_SC } from "next/font/google";
+import { headers } from "next/headers";
 import Script from "next/script";
+import { AnalyticsBeacon } from "@/components/status/analytics-beacon";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { beaconTokenForRequest } from "@/lib/cloudflare-analytics";
 import { readSite } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -29,6 +32,10 @@ const mono = Martian_Mono({
 });
 
 export const dynamic = "force-dynamic";
+
+function requestHost(headerStore: Headers): string {
+  return headerStore.get("x-forwarded-host") ?? headerStore.get("host") ?? "";
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await readSite();
@@ -57,6 +64,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {`try{if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")}catch(e){}`}
         </Script>
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+        <AnalyticsBeacon token={await beaconTokenForRequest(requestHost(await headers()))} />
       </body>
     </html>
   );

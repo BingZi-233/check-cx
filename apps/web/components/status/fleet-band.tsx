@@ -52,7 +52,8 @@ function hash(id: string): number {
 
 function placeTicks(ticks: FleetTick[]) {
   const silent: FleetTick[] = [];
-  const buckets = new Map<number, FleetTick[]>();
+  const heights = Array<number>(BUCKETS).fill(0);
+  const placed: PlacedTick[] = [];
   for (const tick of ticks) {
     if (tick.silent || tick.latencyMs == null) {
       silent.push(tick);
@@ -60,21 +61,12 @@ function placeTicks(ticks: FleetTick[]) {
     }
     const ratio = latencyRatio(tick.latencyMs);
     const bucket = Math.min(BUCKETS - 1, Math.max(0, Math.round(ratio * (BUCKETS - 1))));
-    const list = buckets.get(bucket) ?? [];
-    list.push(tick);
-    buckets.set(bucket, list);
-  }
-  const placed: PlacedTick[] = [];
-  for (const list of buckets.values()) {
-    list.forEach((tick, stack) => {
-      const ratio = latencyRatio(tick.latencyMs ?? 0);
-      placed.push({
-        tick,
-        ratio,
-        stack,
-        heightPct: 55 + (hash(tick.id) % 16),
-        delay: Math.round(ratio * 680),
-      });
+    placed.push({
+      tick,
+      ratio,
+      stack: heights[bucket]++,
+      heightPct: 55 + (hash(tick.id) % 16),
+      delay: Math.round(ratio * 680),
     });
   }
   placed.sort((a, b) => a.ratio - b.ratio || a.stack - b.stack);
@@ -98,12 +90,30 @@ function TickTip({ tick }: { tick: FleetTick }) {
   );
 }
 
-function PenDot({ status }: { status: FleetTick["status"] }) {
+function TickMark({ tick, decorative, style }: { tick: FleetTick; decorative: boolean; style?: CSSProperties }) {
+  const className = style
+    ? cn("fleet-tick absolute z-[3] w-[3px] rounded-full", STATUS_SURFACE[tick.status])
+    : "inline-flex size-5 items-center justify-center";
+  const mark = style ? (
+    <span aria-hidden className={cn("absolute -top-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full", STATUS_SURFACE[tick.status])} />
+  ) : <span data-status={tick.status} className="status-mark" aria-hidden />;
+  if (decorative) return <span className={className} style={style}>{mark}</span>;
   return (
-    <span
-      aria-hidden
-      className={cn("absolute -top-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full", STATUS_SURFACE[status])}
-    />
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <a
+          href={`#${rowDomId(tick.id)}`}
+          className={cn(className, style ? "focus-visible:z-10" : "rounded-sm", "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
+          style={style}
+        >
+          {mark}
+          <span className="sr-only">{tickText(tick)}</span>
+        </a>
+      </TooltipTrigger>
+      <TooltipContent side={style ? "top" : "left"}>
+        <TickTip tick={tick} />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -114,52 +124,7 @@ function ScaleTick({ item, decorative }: { item: PlacedTick; decorative: boolean
     height: `${item.heightPct}%`,
     animationDelay: `${item.delay}ms`,
   };
-  const className = cn("fleet-tick absolute z-[3] w-[3px] rounded-full", STATUS_SURFACE[item.tick.status]);
-  if (decorative) {
-    return (
-      <span className={className} style={style}>
-        <PenDot status={item.tick.status} />
-      </span>
-    );
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <a
-          href={`#${rowDomId(item.tick.id)}`}
-          className={cn(className, "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
-          style={style}
-        >
-          <PenDot status={item.tick.status} />
-          <span className="sr-only">{tickText(item.tick)}</span>
-        </a>
-      </TooltipTrigger>
-      <TooltipContent side="top">
-        <TickTip tick={item.tick} />
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function SilentPip({ tick, decorative }: { tick: FleetTick; decorative: boolean }) {
-  const mark = <span data-status={tick.status} className="status-mark" aria-hidden />;
-  if (decorative) return <span className="inline-flex size-5 items-center justify-center">{mark}</span>;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <a
-          href={`#${rowDomId(tick.id)}`}
-          className="inline-flex size-5 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {mark}
-          <span className="sr-only">{tickText(tick)}</span>
-        </a>
-      </TooltipTrigger>
-      <TooltipContent side="left">
-        <TickTip tick={tick} />
-      </TooltipContent>
-    </Tooltip>
-  );
+  return <TickMark tick={item.tick} decorative={decorative} style={style} />;
 }
 
 function Guide({ ratio, className }: { ratio: number; className: string }) {
@@ -212,7 +177,7 @@ export function FleetLatencyBand({ ticks, decorative = false }: { ticks: FleetTi
           <ul className="m-0 flex h-full list-none flex-col flex-wrap content-start items-center gap-2 overflow-y-auto px-1 py-2">
             {silent.map((tick) => (
               <li key={tick.id}>
-                <SilentPip tick={tick} decorative={decorative} />
+                <TickMark tick={tick} decorative={decorative} />
               </li>
             ))}
           </ul>

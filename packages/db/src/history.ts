@@ -34,16 +34,7 @@ async function ensureFor(table: "check_history" | "check_challenges", dates: Dat
 export async function insertHistory(rows: HistoryInsert[]): Promise<void> {
   if (rows.length === 0) return;
   await ensureFor("check_history", rows.map((row) => row.checkedAt));
-  await getDb().insert(checkHistory).values(
-    rows.map((row) => ({
-      configId: row.configId,
-      status: row.status,
-      latencyMs: row.latencyMs,
-      pingLatencyMs: row.pingLatencyMs,
-      checkedAt: row.checkedAt,
-      message: row.message,
-    })),
-  );
+  await getDb().insert(checkHistory).values(rows);
 }
 
 export async function insertChallenges(rows: ChallengeInsert[]): Promise<void> {

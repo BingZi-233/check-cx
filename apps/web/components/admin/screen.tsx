@@ -6,7 +6,7 @@ import {
   listNotifications,
   listTemplates,
 } from "@check-cx/db";
-import type { Actor } from "@check-cx/domain";
+import { parseVisitPeriod, type Actor } from "@check-cx/domain";
 import { AdminFeedback } from "@/components/admin/feedback";
 import {
   ConnectionFields,
@@ -26,9 +26,13 @@ import {
   UserList,
 } from "@/components/admin/lists";
 import { SiteForm } from "@/components/admin/site-form";
+import { SubmitButton } from "@/components/admin/submit-button";
+import { VisitPanel } from "@/components/admin/visits";
+import { loadVisitReport } from "@/lib/cloudflare-analytics";
 import { readSite } from "@/lib/site";
 import { isAdminSection, maskKey, sectionMeta, type AdminSectionId } from "@/components/admin/meta";
 import { AdminShell, type AdminNavItem } from "@/components/admin/shell";
+import { TemplateHeaderActions } from "@/components/admin/template-transfer";
 
 export async function AdminScreen({
   actor,
@@ -36,17 +40,20 @@ export async function AdminScreen({
   saved,
   error,
   keep = "",
+  visitPeriod,
 }: {
   actor: Actor;
   section: string;
   saved?: string;
   error?: string;
   keep?: string;
+  visitPeriod?: string;
 }) {
   const current: AdminSectionId = isAdminSection(section) ? section : "configs";
   const meta = sectionMeta(current);
   const admin = actor.role === "admin";
-  const [templates, connections, groups, notifications, users, settings, site] = await Promise.all([
+  const period = parseVisitPeriod(visitPeriod);
+  const [templates, connections, groups, notifications, users, settings, site, visitReport] = await Promise.all([
     listTemplates(),
     listConnections(),
     listGroups(),
@@ -54,8 +61,9 @@ export async function AdminScreen({
     admin ? listAdminUsers() : Promise.resolve([]),
     getRuntimeSettings(),
     readSite(),
+    current === "visits" && admin ? loadVisitReport(period) : Promise.resolve(null),
   ]);
-  const visibleConnections = connections.filter((connection) => admin || connection.groupName === actor.groupName);
+  const visibleConnections = admin ? connections : [];
   const connectionRows = visibleConnections.map((connection) => ({
     id: connection.id,
     name: connection.name,
@@ -79,12 +87,13 @@ export async function AdminScreen({
     groups: groups.length,
     notifications: notifications.length,
     users: users.length,
+    visits: null,
     site: null,
     settings: null,
   };
   const items: AdminNavItem[] = (admin
-    ? (["configs", "templates", "groups", "notifications", "users", "site", "settings"] as const)
-    : (["configs"] as const)
+    ? (["configs", "templates", "groups", "notifications", "visits", "users", "site", "settings"] as const)
+    : ([] as const)
   ).map((id) => ({
     id,
     label: sectionMeta(id).label,
@@ -96,32 +105,39 @@ export async function AdminScreen({
       <AdminFeedback saved={saved} error={error} keep={keep} />
       <AdminShell
         email={actor.email}
-        role={actor.role}
-        groupName={actor.groupName}
         section={current}
         sectionLabel={meta.label}
         items={items}
         brand={site.brand}
+        actions={allowed && current === "templates" ? <TemplateHeaderActions /> : null}
         create={allowed && meta.create ? {
           title: meta.createTitle,
           description: meta.createDescription,
           op: meta.saveOp,
           trigger: meta.create,
-          wide: current === "configs",
+          wide: current === "templates" ? "json" : current === "configs",
           fields: createFields(current, templateChoices, actor.groupName),
         } : null}
       >
         {allowed ? (
           <>
-            <SectionHeading title={meta.label} description={meta.description} stats={statsLine(current, {
-              connections: visibleConnections,
-              templates,
-              groups,
-              notifications,
-              users,
-              settings,
-              siteTitle: site.title,
-            })} />
+            <SectionHeading title={meta.label} description={meta.description} stats={current === "settings" ? (
+              <SubmitButton form="admin-settings">保存</SubmitButton>
+            ) : current === "site" ? (
+              <SubmitButton form="admin-site">保存</SubmitButton>
+            ) : current === "visits"
+              ? visitReport?.status === "ready"
+                ? `${visitReport.start} – ${visitReport.end}`
+                : "Cloudflare"
+              : statsLine(current, {
+                connections: visibleConnections,
+                templates,
+                groups,
+                notifications,
+                users,
+                settings,
+                siteTitle: site.title,
+              })} />
             {current === "configs" ? (
               <ConnectionList connections={connectionRows} templates={templateChoices} fallbackGroup={actor.groupName} action={meta.create} />
             ) : null}
@@ -129,6 +145,7 @@ export async function AdminScreen({
             {current === "groups" ? <GroupList groups={groups} configs={groupRefs} action={meta.create} /> : null}
             {current === "notifications" ? <NotificationList notices={notifications} action={meta.create} /> : null}
             {current === "users" ? <UserList users={users} action={meta.create} /> : null}
+            {current === "visits" && visitReport ? <VisitPanel period={period} report={visitReport} /> : null}
             {current === "site" ? (
               <SiteForm
                 site={{
@@ -146,7 +163,21 @@ export async function AdminScreen({
                 }}
               />
             ) : null}
-            {current === "settings" ? <SettingsForm settings={settings} /> : null}
+            {current === "settings" ? (
+              <SettingsForm settings={{
+                pollIntervalSeconds: settings.pollIntervalSeconds,
+                concurrency: settings.concurrency,
+                retentionDays: settings.retentionDays,
+                officialStatusIntervalSeconds: settings.officialStatusIntervalSeconds,
+                accountId: settings.accountId,
+                siteTag: settings.siteTag,
+                beaconToken: settings.beaconToken,
+                host: settings.host,
+                aliases: settings.aliases,
+                apiTokenSet: settings.apiToken.length > 0,
+                apiTokenHint: settings.apiToken ? maskKey(settings.apiToken) : "",
+              }} />
+            ) : null}
           </>
         ) : (
           <AdminDenied />

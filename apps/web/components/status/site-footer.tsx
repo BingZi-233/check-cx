@@ -28,8 +28,20 @@ export function SiteFooter({
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline-offset-4 hover:text-foreground hover:underline"
+                  className="inline-flex items-center gap-1.5 underline-offset-4 hover:text-foreground hover:underline"
                 >
+                  {link.iconUrl ? (
+                    // 图标是外链，主机不固定。
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={link.iconUrl}
+                      alt=""
+                      width={16}
+                      height={16}
+                      referrerPolicy="no-referrer"
+                      className="size-4 shrink-0 object-contain"
+                    />
+                  ) : null}
                   {link.text}
                 </a>
               </li>
