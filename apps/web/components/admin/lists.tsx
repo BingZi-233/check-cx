@@ -255,6 +255,7 @@ export function TemplateList({
                 description="保存后，引用它的连接模型在下一轮检查使用新的请求头和 metadata。"
                 recordId={template.id}
                 deleteDescription="引用它的连接模型将不再使用模板。"
+                wide="json"
               >
                 <TemplateFields
                   idPrefix={`template-${template.id}`}

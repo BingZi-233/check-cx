@@ -115,7 +115,7 @@ export async function AdminScreen({
           description: meta.createDescription,
           op: meta.saveOp,
           trigger: meta.create,
-          wide: current === "configs",
+          wide: current === "templates" ? "json" : current === "configs",
           fields: createFields(current, templateChoices, actor.groupName),
         } : null}
       >
