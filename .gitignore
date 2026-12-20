@@ -57,3 +57,5 @@ error.log
 # local agent workspaces
 .worktrees/
 .superpowers/
+
+.pnpm-store
