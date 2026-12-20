@@ -22,10 +22,10 @@ export const ADMIN_SECTIONS = [
   {
     id: "groups",
     label: "分组",
-    description: "公开面板按分组展示，成员只能管理自己的分组。",
+    description: "公开面板按分组展示。",
     create: "新建分组",
     createTitle: "新建分组",
-    createDescription: "分组名要和连接、成员账号上的分组一致。",
+    createDescription: "分组名要和连接上的分组一致。",
     saveOp: "save-group",
   },
   {

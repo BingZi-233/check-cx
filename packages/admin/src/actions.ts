@@ -98,21 +98,7 @@ export async function exportTemplateBundle(): Promise<{ filename: string; body: 
 
 export async function handleAdminAction(actor: Actor, form: FormData): Promise<void> {
   const op = text(form, "op");
-  const adminOnly = new Set([
-    "save-template",
-    "import-templates",
-    "import-template-bundle",
-    "delete-template",
-    "save-group",
-    "delete-group",
-    "save-notification",
-    "delete-notification",
-    "save-user",
-    "delete-user",
-    "save-settings",
-    "save-site",
-  ]);
-  if (adminOnly.has(op) && actor.role !== "admin") throw new Error("需要管理员权限");
+  if (actor.role !== "admin") throw new Error("需要管理员权限");
 
   if (op === "save-template") {
     await upsertTemplate({

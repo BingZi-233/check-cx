@@ -253,7 +253,7 @@ export function typesMatch(configType: string, modelType: string, templateType?:
   return true;
 }
 
-export type Role = "admin" | "member";
+export type Role = "admin";
 
 export interface Actor {
   id: string;
@@ -262,9 +262,8 @@ export interface Actor {
   groupName: string | null;
 }
 
-export function canManageGroup(actor: Actor, groupName: string | null): boolean {
-  if (actor.role === "admin") return true;
-  return Boolean(groupName) && actor.groupName === groupName;
+export function canManageGroup(actor: Actor, _groupName: string | null): boolean {
+  return actor.role === "admin";
 }
 
 export function pushTimeline(existing: TimelinePoint[], point: TimelinePoint): TimelinePoint[] {

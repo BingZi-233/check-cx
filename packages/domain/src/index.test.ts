@@ -79,11 +79,8 @@ test("availability matches the old rounding", () => {
 
 test("access and template type rules", () => {
   const admin = { id: "1", email: "a@b.c", role: "admin" as const, groupName: null };
-  const member = { id: "2", email: "m@b.c", role: "member" as const, groupName: "alpha" };
   assert.equal(canManageGroup(admin, null), true);
-  assert.equal(canManageGroup(member, "alpha"), true);
-  assert.equal(canManageGroup(member, "beta"), false);
-  assert.equal(canManageGroup(member, null), false);
+  assert.equal(canManageGroup(admin, "alpha"), true);
   assert.equal(typesMatch("openai", "openai", "openai"), true);
   assert.equal(typesMatch("openai", "gemini"), false);
   assert.equal(pollIntervalLabel(270), "270 秒");

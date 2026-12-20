@@ -135,7 +135,7 @@ export function AdminDenied() {
           <HugeiconsIcon icon={SquareLock01Icon} strokeWidth={2} />
         </EmptyMedia>
         <EmptyTitle>需要管理员权限</EmptyTitle>
-        <EmptyDescription>成员只能管理自己分组里的连接。</EmptyDescription>
+        <EmptyDescription>登录后的账号需要在管理员名单里。</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button asChild>
@@ -385,7 +385,7 @@ export function GroupList({
             <TableCell className={cn(monoClass, "hidden sm:table-cell")}>{count}</TableCell>
             <EditCell kind="group"
               title={group.groupName}
-              description="分组名改了之后，连接和成员账号不会自动跟着改。"
+              description="分组名改了之后，连接上的分组不会自动跟着改。"
               recordId={group.id}
               deleteDescription="删除后，这个分组不再出现在面板上。连接上的分组名会留着。"
             >

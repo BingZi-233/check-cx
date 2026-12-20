@@ -93,7 +93,7 @@ pnpm worker
 
 ## Admin
 
-Connections, templates, groups, notifications, invites, and runtime settings live at `/admin`. Each checked model on a connection can use its own request template. Members can manage only their own group.
+Connections, templates, groups, notifications, visits, admins, site, and runtime settings live at `/admin`. Each checked model on a connection can use its own request template. Anyone who can sign in to the admin is an admin.
 
 ## Configuration
 

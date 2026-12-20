@@ -62,7 +62,7 @@ export async function AdminScreen({
     readSite(),
     current === "visits" && admin ? loadVisitReport(period) : Promise.resolve(null),
   ]);
-  const visibleConnections = connections.filter((connection) => admin || connection.groupName === actor.groupName);
+  const visibleConnections = admin ? connections : [];
   const connectionRows = visibleConnections.map((connection) => ({
     id: connection.id,
     name: connection.name,
@@ -92,7 +92,7 @@ export async function AdminScreen({
   };
   const items: AdminNavItem[] = (admin
     ? (["configs", "templates", "groups", "notifications", "visits", "users", "site", "settings"] as const)
-    : (["configs"] as const)
+    : ([] as const)
   ).map((id) => ({
     id,
     label: sectionMeta(id).label,
@@ -104,8 +104,6 @@ export async function AdminScreen({
       <AdminFeedback saved={saved} error={error} keep={keep} />
       <AdminShell
         email={actor.email}
-        role={actor.role}
-        groupName={actor.groupName}
         section={current}
         sectionLabel={meta.label}
         items={items}
