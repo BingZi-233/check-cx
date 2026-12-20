@@ -71,7 +71,7 @@ export function RecordSheet({
   deleteOp?: string;
   deleteTitle?: string;
   deleteDescription?: string;
-  wide?: boolean;
+  wide?: boolean | "json";
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -87,7 +87,10 @@ export function RecordSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       {trigger ? <SheetTrigger asChild>{trigger}</SheetTrigger> : null}
-      <SheetContent className={cn("gap-0 overflow-hidden p-0 data-[side=right]:w-full", wide ? "data-[side=right]:sm:max-w-xl" : "data-[side=right]:sm:max-w-lg")}>
+      <SheetContent className={cn(
+        "gap-0 overflow-hidden p-0 data-[side=right]:w-full",
+        wide === "json" ? "data-[side=right]:sm:max-w-3xl" : wide ? "data-[side=right]:sm:max-w-xl" : "data-[side=right]:sm:max-w-lg",
+      )}>
         <form action="/api/admin" method="post" className="flex min-h-0 flex-1 flex-col">
           <input type="hidden" name="op" value={op} />
           {recordId ? <input type="hidden" name="id" value={recordId} /> : null}

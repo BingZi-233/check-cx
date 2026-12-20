@@ -23,9 +23,8 @@ import {
 import { jsonText, noticeLabel, siteLabel, splitTags } from "@/components/admin/meta";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -173,13 +172,14 @@ function EmptyRecords({
   );
 }
 
-function EditCell({ kind, title, deleteName = title, ...props }: {
+function EditCell({ kind, title, deleteName = title, wide, ...props }: {
   kind: "template" | "group" | "notification" | "user";
   title: string;
   recordId: string;
   description: string;
   deleteName?: string;
   deleteDescription: string;
+  wide?: boolean | "json";
   children: ReactNode;
 }) {
   return (
@@ -191,6 +191,7 @@ function EditCell({ kind, title, deleteName = title, ...props }: {
         op={`save-${kind}`}
         deleteOp={`delete-${kind}`}
         deleteTitle={`删除「${deleteName}」？`}
+        wide={wide}
       />
     </TableCell>
   );
@@ -216,74 +217,6 @@ export function ConnectionList({
   return <ConnectionWorkbench rows={connections} templates={templates} fallbackGroup={fallbackGroup} action={action} />;
 }
 
-function TemplateImportForm({
-  id,
-  op,
-  title,
-  description,
-  hint,
-}: {
-  id: string;
-  op: string;
-  title: string;
-  description: string;
-  hint: string;
-}) {
-  return (
-    <form action="/api/admin" method="post" encType="multipart/form-data" className="flex min-w-0 flex-col gap-3">
-      <input type="hidden" name="op" value={op} />
-      <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium">{title}</h3>
-        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
-      </div>
-      <Field>
-        <FieldLabel htmlFor={id} className="sr-only">JSON 文件</FieldLabel>
-        <div className="flex gap-2">
-          <Input id={id} name="file" type="file" accept="application/json,.json" required className="min-w-0 flex-1" />
-          <SubmitButton variant="outline" className="shrink-0">导入</SubmitButton>
-        </div>
-        <FieldDescription className="text-xs">{hint}</FieldDescription>
-      </Field>
-    </form>
-  );
-}
-
-function TemplateTransfer() {
-  return (
-    <Card className="gap-4">
-      <CardHeader>
-        <CardTitle>导入导出</CardTitle>
-        <CardDescription>JSON 文件，单文件最大 8MB。</CardDescription>
-        <CardAction>
-          <Button variant="outline" size="sm" asChild>
-            <a href="/api/admin/templates">导出全部模板</a>
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="grid gap-6 lg:grid-cols-2 lg:gap-0 lg:divide-x">
-        <div className="lg:pr-6">
-          <TemplateImportForm
-            id="template-bundle"
-            op="import-template-bundle"
-            title="整包导入"
-            description="按 id、模型名，或名称加类型匹配，覆盖请求头和 metadata。会挂到连接里已勾选、且还没选用其他模板的同名模型。文件里没有的模板会保留。"
-            hint="先导出，改完 JSON 再导入。"
-          />
-        </div>
-        <div className="border-t pt-6 lg:border-t-0 lg:pt-0 lg:pl-6">
-          <TemplateImportForm
-            id="template-import"
-            op="import-templates"
-            title="导入模型目录"
-            description="Codex 导出的 JSON。可调用的模型写成模板，并挂到连接里已勾选的同名模型。请求与 Codex 相同，探活只在后面追加用户对话；模型说明用目录里的 instructions_template。隐藏和不可调用的模型会跳过。"
-            hint="带推理档位的模型，连接接口请设为 openai-responses。"
-          />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 export function TemplateList({
   templates,
   refs,
@@ -301,7 +234,7 @@ export function TemplateList({
   return (
     <div className="flex flex-col gap-6">
       {templates.length === 0 ? (
-        <EmptyRecords icon={SourceCodeIcon} title="还没有模板" description="新建之后可以挂到连接里已勾选的同类型模型上，也可以从下方导入。" action={action} />
+        <EmptyRecords icon={SourceCodeIcon} title="还没有模板" description="新建之后可以挂到连接里已勾选的同类型模型上，也可以从右上角导入。" action={action} />
       ) : (
         <RecordTable columns={[
           ["名称"],
@@ -337,7 +270,6 @@ export function TemplateList({
           ))}
         </RecordTable>
       )}
-      <TemplateTransfer />
     </div>
   );
 }

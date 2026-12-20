@@ -32,6 +32,7 @@ import { loadVisitReport } from "@/lib/cloudflare-analytics";
 import { readSite } from "@/lib/site";
 import { isAdminSection, maskKey, sectionMeta, type AdminSectionId } from "@/components/admin/meta";
 import { AdminShell, type AdminNavItem } from "@/components/admin/shell";
+import { TemplateHeaderActions } from "@/components/admin/template-transfer";
 
 export async function AdminScreen({
   actor,
@@ -108,6 +109,7 @@ export async function AdminScreen({
         sectionLabel={meta.label}
         items={items}
         brand={site.brand}
+        actions={allowed && current === "templates" ? <TemplateHeaderActions /> : null}
         create={allowed && meta.create ? {
           title: meta.createTitle,
           description: meta.createDescription,

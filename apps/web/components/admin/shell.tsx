@@ -98,6 +98,7 @@ export function AdminShell({
   items,
   brand,
   create,
+  actions,
   children,
 }: {
   email: string;
@@ -105,12 +106,13 @@ export function AdminShell({
   sectionLabel: string;
   items: AdminNavItem[];
   brand: SiteBrand;
+  actions?: ReactNode;
   create: {
     title: string;
     description: string;
     op: string;
     trigger: string;
-    wide?: boolean;
+    wide?: boolean | "json";
     fields: ReactNode;
   } | null;
   children: ReactNode;
@@ -224,23 +226,26 @@ export function AdminShell({
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
-            {create ? (
-              <div className="ml-auto shrink-0">
-                <RecordSheet
-                  sheetId="create"
-                  title={create.title}
-                  description={create.description}
-                  op={create.op}
-                  wide={create.wide}
-                  trigger={
-                    <Button type="button">
-                      <HugeiconsIcon icon={Add01Icon} strokeWidth={2} data-icon="inline-start" />
-                      {create.trigger}
-                    </Button>
-                  }
-                >
-                  {create.fields}
-                </RecordSheet>
+            {actions || create ? (
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                {actions}
+                {create ? (
+                  <RecordSheet
+                    sheetId="create"
+                    title={create.title}
+                    description={create.description}
+                    op={create.op}
+                    wide={create.wide}
+                    trigger={
+                      <Button type="button">
+                        <HugeiconsIcon icon={Add01Icon} strokeWidth={2} data-icon="inline-start" />
+                        {create.trigger}
+                      </Button>
+                    }
+                  >
+                    {create.fields}
+                  </RecordSheet>
+                ) : null}
               </div>
             ) : null}
           </header>
