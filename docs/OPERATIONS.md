@@ -22,7 +22,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-面板在 `http://localhost:3000`，管理后台在 `/admin`。没有单独的模型页：模型在连接里勾选，请求模板也在那里按模型选择。`migrate` 服务在 Postgres 健康后执行 `packages/migrate/src/sql/0001_init.sql`，成功结束后 web 和 worker 才启动。`pnpm dev`、`pnpm start`、`pnpm worker` 也会先跑 `pnpm db:migrate`。
+面板在 `http://localhost:3000`，管理后台在 `/admin`。没有单独的模型页：模型在连接里勾选，请求模板也在那里按模型选择。`migrate` 服务在 Postgres 健康后按顺序执行 `packages/migrate/src/sql` 里尚未应用的迁移，成功结束后 web 和 worker 才启动。`pnpm dev`、`pnpm start`、`pnpm worker` 也会先跑 `pnpm db:migrate`。
 
 ## 环境变量
 

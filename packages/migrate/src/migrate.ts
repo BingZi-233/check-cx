@@ -5,7 +5,7 @@ import { normalizeAnalyticsConfig } from "@check-cx/domain";
 import { getSql } from "@check-cx/db";
 import { parseInitialAdminEmail } from "./initial-admin.ts";
 
-const MIGRATIONS = ["0001_init", "0002_base_url", "0003_connections", "0004_site_settings", "0005_remove_intelligence", "0006_connection_subgroup", "0007_config_template", "0008_cloudflare_settings", "0009_admins_only", "0010_openai_protocols"];
+const MIGRATIONS = ["0001_init", "0002_base_url", "0003_connections", "0004_site_settings", "0005_remove_intelligence", "0006_connection_subgroup", "0007_config_template", "0008_cloudflare_settings", "0009_admins_only", "0010_openai_protocols", "0011_openai_api_style_check"];
 const MIGRATION_LOCK_ID = 7481903216054321n;
 
 async function seedCloudflareSettings(sql: ReturnType<typeof getSql>): Promise<void> {
