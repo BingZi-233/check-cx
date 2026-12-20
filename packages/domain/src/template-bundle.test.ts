@@ -11,7 +11,7 @@ const stored = {
     model: "gpt-6.2-sol",
     stream: true,
     input: [{ type: "message", role: "developer" }],
-    client_metadata: { session_id: "01a26eac-7168-7240-ba1e-e2dbce42ece0" },
+    client_metadata: { session_id: "11111111-1111-4111-8111-111111111111" },
     reasoning: { effort: "low", context: "all_turns" },
   },
 };
