@@ -385,7 +385,7 @@ export {
   themeForeground,
 } from "./site.ts";
 export type { SiteFooterLink, SiteImageMime } from "./site.ts";
-export { templatesFromCatalog } from "./catalog-import.ts";
+export { claudeProbeTemplates, templatesFromCatalog } from "./catalog-import.ts";
 export type { CatalogTemplate } from "./catalog-import.ts";
 export { templateBundle, templatesFromBundle } from "./template-bundle.ts";
 export type { TemplateBundleItem } from "./template-bundle.ts";

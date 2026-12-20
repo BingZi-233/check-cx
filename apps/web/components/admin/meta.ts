@@ -13,7 +13,7 @@ export const ADMIN_SECTIONS = [
   {
     id: "templates",
     label: "模板",
-    description: "请求头和 metadata 会合并进选用了该模板的检查。在连接里按模型选用。可以整包导入导出，也可以导入 Codex 导出的模型目录。",
+    description: "请求头和 metadata 会合并进选用了该模板的检查。在连接里按模型选用。可以整包导入导出，也可以导入 Codex 模型目录或 Claude 模板。",
     create: "新建模板",
     createTitle: "新建模板",
     createDescription: "请求头和 metadata 都是 JSON 对象。",

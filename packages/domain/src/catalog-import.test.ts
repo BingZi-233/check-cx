@@ -131,6 +131,7 @@ test("catalog import sends ultra as max and keeps a versionless Codex user agent
 });
 
 test("claude templates keep the Claude Code prefix and skip fable", () => {
+  assert.deepEqual(claudeProbeTemplates().map((template) => template.model), ["claude-opus-5", "claude-opus-5-5", "claude-sonnet-5-5"]);
   const templates = claudeProbeTemplates(["claude-opus-5-5", " fable ", "claude-fable-5", "Fable-5", "claude-sonnet-5-5"]);
   assert.deepEqual(templates.map((template) => template.model), ["claude-opus-5-5", "claude-sonnet-5-5"]);
   const opus = templates[0];
@@ -156,6 +157,10 @@ test("claude templates keep the Claude Code prefix and skip fable", () => {
   assert.ok(bash && bash.description.length > 500);
   assert.equal(tools.some((tool) => tool.name.startsWith("mcp__")), false);
   assert.equal(opus.metadata.messages, undefined);
+  const packed = JSON.stringify(templatesFromCatalog(catalog)) + JSON.stringify(claudeProbeTemplates());
+  for (const needle of ["ziyou", "wuyu", "venus", "/Users/", "cc-switch-pr-check", "Ghostty", "Asia/Shanghai"]) {
+    assert.equal(packed.includes(needle), false, needle);
+  }
 });
 
 test("catalog import rejects a normal model list", () => {

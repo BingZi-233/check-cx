@@ -193,7 +193,7 @@ function codexTemplate(
   return { name, model, type: "openai", requestHeader, metadata };
 }
 
-const CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5"];
+const CLAUDE_MODELS = ["claude-opus-5", "claude-opus-5-5", "claude-sonnet-5-5"];
 
 function isFable(model: string): boolean {
   return model.toLowerCase().includes("fable");

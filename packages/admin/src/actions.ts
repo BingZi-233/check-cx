@@ -34,6 +34,7 @@ import {
   parseSiteTitle,
   parseThemeColor,
   templateBundle,
+  claudeProbeTemplates,
   templatesFromBundle,
   templatesFromCatalog,
   SITE_IMAGE_MAX_BYTES,
@@ -108,6 +109,10 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
       requestHeader: headerRecord(text(form, "requestHeader")),
       metadata: jsonRecord(text(form, "metadata")),
     });
+    return;
+  }
+  if (op === "import-claude-templates") {
+    await importCatalogTemplates(claudeProbeTemplates());
     return;
   }
   if (op === "import-templates") {

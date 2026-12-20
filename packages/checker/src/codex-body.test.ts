@@ -71,6 +71,27 @@ test("chat completions keep the probe message and drop the Responses envelope", 
   assert.deepEqual(body.reasoning, { effort: "low" });
 });
 
+test("anthropic messages keep the probe message and take Claude Code metadata", () => {
+  const body = requestBody(
+    { model: "claude-opus-5-5", messages: [{ role: "user", content: "A: banana" }], max_tokens: 4096, stream: true },
+    {
+      model: "claude-opus-5-5",
+      stream: true,
+      max_tokens: 128000,
+      thinking: { type: "adaptive" },
+      output_config: { effort: "high" },
+      system: [{ type: "text", text: "You are Claude Code, Anthropic's official CLI for Claude." }],
+      tools: [{ name: "Bash" }],
+    },
+    "/v1/messages",
+  );
+  assert.equal(body.model, "claude-opus-5-5");
+  assert.deepEqual(body.messages, [{ role: "user", content: "A: banana" }]);
+  assert.equal(body.max_tokens, 128000);
+  assert.deepEqual(body.thinking, { type: "adaptive" });
+  assert.equal((body.tools as Array<{ name: string }>)[0]?.name, "Bash");
+});
+
 test("other templates still merge onto the SDK body", () => {
   const body = requestBody(
     { model: "gpt-4.1", messages: [{ role: "user", content: "hi" }] },
