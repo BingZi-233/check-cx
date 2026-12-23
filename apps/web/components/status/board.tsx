@@ -10,9 +10,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Separator } from "@/components/ui/separator";
 import { FleetLatencyBand } from "@/components/status/fleet-band";
 import { LiveDot } from "@/components/status/live-dot";
 import { AvailabilityMeter, LatencyMeter, StatusLegend, StatusMark } from "@/components/status/meters";
+import { HomeGroupSection } from "@/components/status/home-group";
 import { ModelTable } from "@/components/status/model-table";
 import { PeriodSwitch } from "@/components/status/period-switch";
 import {
@@ -25,6 +27,7 @@ import {
   groupKey,
   groupPath,
   groupLabel,
+  connectionGroupLabel,
   latestCheckedAt,
   rowDomId,
   statusOf,
@@ -296,11 +299,12 @@ function HomeEmpty() {
   );
 }
 
-function GroupMetrics({ metrics, mode }: { metrics: ReturnType<typeof groupMetrics>; mode: "overview" | "detail" }) {
+function GroupMetrics({ metrics, mode }: { metrics: ReturnType<typeof groupMetrics>; mode: "home" | "overview" | "detail" }) {
   const { total, answering, availability, latency, anomaly, latest } = metrics;
   const tone = availability == null ? null : availabilityTone(availability);
   return (
-    <div className={cn("flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground tabular-nums [&>span]:whitespace-nowrap",
+    <div className={cn("flex flex-wrap gap-x-4 gap-y-2 text-muted-foreground tabular-nums [&>span]:whitespace-nowrap",
+      mode === "home" ? "text-xs" : "text-sm",
       mode === "overview" && "lg:grid lg:grid-cols-[6rem_6rem_9rem_9rem_6rem_9rem]",
     )}>
       {mode === "overview" && <span>模型 {total}</span>}
@@ -312,18 +316,20 @@ function GroupMetrics({ metrics, mode }: { metrics: ReturnType<typeof groupMetri
       )}>{formatPct(availability)}</strong></span>
       <span title="组内各模型有效平均延迟的算术平均值">平均延迟 {formatLatency(latency)}</span>
       <span className={cn(anomaly > 0 && "text-status-failed")}>异常 {anomaly}</span>
-      <span title={latest ?? undefined}>最近检测 {latest ? formatClock(latest) : "—"}</span>
+      {mode !== "home" && <span title={latest ?? undefined}>最近检测 {latest ? formatClock(latest) : "—"}</span>}
     </div>
   );
 }
 
 function GroupSections({
+  overview,
   rows,
   groups,
   period,
 }: {
   rows: BoardRow[];
   groups: BoardGroup[];
+  overview: boolean;
   period: TrendPeriod;
 }) {
   const meta = new Map(groups.map((group) => [group.groupName, group]));
@@ -334,31 +340,51 @@ function GroupSections({
     list.push(row);
     grouped.set(key, list);
   }
-  for (const key of meta.keys()) if (!grouped.has(key)) grouped.set(key, []);
+  if (overview) {
+    for (const key of meta.keys()) if (!grouped.has(key)) grouped.set(key, []);
+  }
   if (grouped.size === 0) return <HomeEmpty />;
-  const sections = Array.from(grouped, ([key, list]) => ({ key, metrics: groupMetrics(list, period) }));
-  sections.sort((left, right) => (left.metrics.availability ?? 101) - (right.metrics.availability ?? 101));
+  const sections = Array.from(grouped, ([key, list]) => ({ key, list, metrics: groupMetrics(list, period) }));
+  if (overview) sections.sort((left, right) => (left.metrics.availability ?? 101) - (right.metrics.availability ?? 101));
   return (
-    <div className="divide-y rounded-lg border bg-card px-4">
-      {sections.map(({ key, metrics }) => {
+    <div className={overview ? "divide-y rounded-lg border bg-card px-4" : "flex flex-col gap-6"}>
+      {sections.map(({ key, list, metrics }) => {
         const info = meta.get(key);
-        return (
-          <section key={key} className="py-4">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold">
-                  <Link
-                    href={`${groupPath(key)}?trendPeriod=${period}`}
-                    className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    {groupLabel(key === UNGROUPED ? null : key)}
-                  </Link>
-                </h2>
-                <ExternalSite url={info?.websiteUrl} />
-                {info ? <Tags tags={info.tags} /> : null}
+        const label = groupLabel(key === UNGROUPED ? null : key);
+        const title = (
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold">
+              <Link
+                href={`${groupPath(key)}?trendPeriod=${period}`}
+                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {label}
+              </Link>
+            </h2>
+            <ExternalSite url={info?.websiteUrl} />
+            {info ? <Tags tags={info.tags} /> : null}
+          </div>
+        );
+        if (overview) {
+          return (
+            <section key={key} className="py-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                {title}
+                <GroupMetrics metrics={metrics} mode="overview" />
               </div>
-              <GroupMetrics metrics={metrics} mode="overview" />
-            </div>
+            </section>
+          );
+        }
+        return (
+          <section key={key}>
+            <HomeGroupSection
+              label={label}
+              title={title}
+              metrics={<GroupMetrics metrics={metrics} mode="home" />}
+            >
+              <Separator />
+              <ModelTable rows={list} period={period} />
+            </HomeGroupSection>
           </section>
         );
       })}
@@ -402,11 +428,7 @@ export function BoardHome({
       </div>
       <OfficialRow official={official} />
       <Notices notices={notices} />
-      {overview
-        ? <GroupSections rows={rows} groups={groups} period={period} />
-        : rows.length === 0
-          ? <HomeEmpty />
-          : <ModelTable rows={rows} period={period} />}
+      <GroupSections rows={rows} groups={groups} period={period} overview={overview} />
     </Frame>
   );
 }
@@ -440,10 +462,8 @@ function RecordList({ rows, period }: { rows: BoardRow[]; period: TrendPeriod })
             <div className="flex min-w-0 flex-col gap-2">
               <StatusMark status={status} />
               <div className="min-w-0">
-                <div className="text-base font-semibold">{row.name}</div>
-                <div className="font-mono text-xs break-all text-muted-foreground">
-                  {row.type}{row.subgroup && ` · ${row.subgroup}`} · {row.model}
-                </div>
+                <div className="text-base font-semibold">{connectionGroupLabel(row.subgroup, row.groupName)} / {row.model}</div>
+                <div className="font-mono text-xs break-all text-muted-foreground">{row.type}</div>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <span className="inline-flex items-center gap-2"><span className="scale-label text-muted-foreground">可用性</span><AvailabilityMeter value={availabilityOf(row, period)} /></span>

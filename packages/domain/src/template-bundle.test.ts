@@ -20,7 +20,7 @@ test("template bundle round-trips a full template", () => {
   const bundle = templateBundle([stored, { name: "空", type: "anthropic", requestHeader: null, metadata: null }]);
   assert.deepEqual(Object.keys(bundle.templates[0] ?? {}), ["id", "name", "type", "requestHeader", "metadata", "models"]);
   assert.deepEqual(templatesFromBundle(bundle), [
-    { ...stored, models: [] },
+    { ...stored, name: "gpt-6.2-sol", models: [] },
     { name: "空", type: "anthropic", requestHeader: null, metadata: null, models: [] },
   ]);
 });
@@ -67,6 +67,7 @@ test("template bundle lowercases ids", () => {
     templates: [{ id: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA", name: "A", type: "openai", requestHeader: null, metadata: null }],
   });
   assert.equal(parsed[0]?.id, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+  assert.equal(parsed[0]?.name, "a");
 });
 
 test("template bundle rejects a catalog file, a bad shape, and duplicates", () => {

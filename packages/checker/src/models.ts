@@ -1,7 +1,9 @@
 import {
   isApiStyleFor,
   isProviderType,
+  legacyRequestQuery,
   normalizeBaseURL,
+  withRequestQuery,
   type ApiStyle,
   type ProviderType,
 } from "@check-cx/domain";
@@ -14,12 +16,14 @@ export async function listProviderModels(input: {
   type: ProviderType;
   apiStyle: ApiStyle;
   baseURL: string;
+  requestQuery?: string | null;
   apiKey: string;
   requestHeaders?: Record<string, string> | null;
 }): Promise<string[]> {
   if (!isProviderType(input.type)) throw new Error("提供商类型无效");
   if (!isApiStyleFor(input.type, input.apiStyle)) throw new Error("接口与提供商类型不匹配");
-  const base = new URL(normalizeBaseURL(input.type, input.baseURL, input.apiStyle));
+  const requestQuery = input.requestQuery === undefined ? legacyRequestQuery(input.baseURL) : input.requestQuery;
+  const base = new URL(withRequestQuery(normalizeBaseURL(input.type, input.baseURL, input.apiStyle), requestQuery));
   const apiKey = input.apiKey.trim();
   if (!apiKey) throw new Error("缺少 API key");
   try {

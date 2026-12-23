@@ -28,7 +28,7 @@ import {
 import { SiteForm } from "@/components/admin/site-form";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { VisitPanel } from "@/components/admin/visits";
-import { loadVisitReport } from "@/lib/cloudflare-analytics";
+import { loadVisitReport } from "@/lib/umami-analytics";
 import { readSite } from "@/lib/site";
 import { isAdminSection, maskKey, sectionMeta, type AdminSectionId } from "@/components/admin/meta";
 import { AdminShell, type AdminNavItem } from "@/components/admin/shell";
@@ -66,9 +66,9 @@ export async function AdminScreen({
   const visibleConnections = admin ? connections : [];
   const connectionRows = visibleConnections.map((connection) => ({
     id: connection.id,
-    name: connection.name,
     type: connection.type,
     endpoint: connection.endpoint,
+    requestQuery: connection.requestQuery,
     apiStyle: connection.apiStyle,
     maskedKey: maskKey(connection.apiKey),
     enabled: connection.enabled,
@@ -128,7 +128,7 @@ export async function AdminScreen({
             ) : current === "visits"
               ? visitReport?.status === "ready"
                 ? `${visitReport.start} – ${visitReport.end}`
-                : "Cloudflare"
+                : "Umami"
               : statsLine(current, {
                 connections: visibleConnections,
                 templates,
@@ -160,6 +160,8 @@ export async function AdminScreen({
                   footerText: site.footerText,
                   footerLinks: site.footerLinks,
                   themeColor: site.themeColor,
+                  maintenanceEnabled: site.maintenanceEnabled,
+                  maintenanceMessage: site.maintenanceMessage,
                 }}
               />
             ) : null}
@@ -169,13 +171,12 @@ export async function AdminScreen({
                 concurrency: settings.concurrency,
                 retentionDays: settings.retentionDays,
                 officialStatusIntervalSeconds: settings.officialStatusIntervalSeconds,
-                accountId: settings.accountId,
-                siteTag: settings.siteTag,
-                beaconToken: settings.beaconToken,
-                host: settings.host,
-                aliases: settings.aliases,
-                apiTokenSet: settings.apiToken.length > 0,
-                apiTokenHint: settings.apiToken ? maskKey(settings.apiToken) : "",
+                umamiUrl: settings.url,
+                umamiWebsiteId: settings.websiteId,
+                umamiApiKeySet: settings.apiKey.length > 0,
+                umamiApiKeyHint: settings.apiKey ? maskKey(settings.apiKey) : "",
+                umamiTrackerEnabled: settings.trackerEnabled,
+                umamiRecorderEnabled: settings.recorderEnabled,
               }} />
             ) : null}
           </>

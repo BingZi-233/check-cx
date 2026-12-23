@@ -3,7 +3,9 @@ import {
   canonicalApiStyle,
   isApiStyleFor,
   isProviderType,
+  legacyRequestQuery,
   normalizeBaseURL,
+  normalizeRequestQuery,
   typesMatch,
   type ApiStyle,
   type ProviderType,
@@ -31,8 +33,10 @@ export async function upsertTemplate(input: {
   metadata: Record<string, unknown> | null;
 }): Promise<void> {
   if (!isProviderType(input.type)) throw new Error("提供商类型无效");
+  const name = input.name.trim().toLowerCase();
+  if (!name) throw new Error("名称不能为空");
   const now = new Date();
-  const values = { name: input.name, type: input.type, requestHeader: input.requestHeader, metadata: input.metadata, updatedAt: now };
+  const values = { name, type: input.type, requestHeader: input.requestHeader, metadata: input.metadata, updatedAt: now };
   if (input.id) {
     await getDb().update(checkRequestTemplates).set(values).where(eq(checkRequestTemplates.id, input.id));
   } else {
@@ -327,10 +331,10 @@ async function configIdsFor(connectionIds: string[]): Promise<string[]> {
 
 export async function upsertConnection(input: {
   id?: string;
-  name: string;
   type: ProviderType;
   apiStyle: string;
   endpoint: string;
+  requestQuery: string | null;
   apiKey: string;
   enabled: boolean;
   isMaintenance: boolean;
@@ -338,10 +342,9 @@ export async function upsertConnection(input: {
   subgroup: string | null;
   models: ConnectionModelInput[];
 }): Promise<string> {
-  const name = input.name.trim();
-  if (!name) throw new Error("名称不能为空");
   const apiStyle = requireStyle(input.type, input.apiStyle);
   const endpoint = normalizeBaseURL(input.type, input.endpoint, apiStyle);
+  const requestQuery = normalizeRequestQuery(input.requestQuery) ?? legacyRequestQuery(input.endpoint);
   const models = selectedModels(input.models);
   const groupName = input.groupName?.trim() || null;
   const subgroup = input.subgroup?.trim() || null;
@@ -378,10 +381,10 @@ export async function upsertConnection(input: {
       await tx
         .update(checkConnections)
         .set({
-          name,
           type: input.type,
           apiStyle,
           endpoint,
+          requestQuery,
           apiKey: apiKey || current.apiKey,
           enabled: input.enabled,
           isMaintenance: input.isMaintenance,
@@ -394,10 +397,10 @@ export async function upsertConnection(input: {
       const inserted = await tx
         .insert(checkConnections)
         .values({
-          name,
           type: input.type,
           apiStyle,
           endpoint,
+          requestQuery,
           apiKey,
           enabled: input.enabled,
           isMaintenance: input.isMaintenance,
@@ -451,6 +454,7 @@ export async function upsertConnection(input: {
 export async function batchUpdateConnections(input: {
   ids: string[];
   endpoint?: string;
+  requestQuery?: string | null;
   apiKey?: string;
   apiStyle?: string;
   groupName?: string | null;
@@ -474,6 +478,7 @@ export async function batchUpdateConnections(input: {
         .update(checkConnections)
         .set({
           endpoint,
+          requestQuery: input.requestQuery !== undefined ? normalizeRequestQuery(input.requestQuery) : row.requestQuery,
           apiStyle: style,
           apiKey: input.apiKey ?? row.apiKey,
           groupName: input.groupName !== undefined ? input.groupName?.trim() || null : row.groupName,

@@ -229,6 +229,7 @@ export interface ResolvedCheckTarget {
   type: ProviderType;
   model: string;
   endpoint: string;
+  requestQuery: string | null;
   apiStyle: ApiStyle;
   apiKey: string;
   groupName: string | null;
@@ -327,7 +328,52 @@ export function normalizeBaseURL(type: ProviderType, input: string, apiStyle: Ap
   let path = url.pathname.replace(/\/+$/, "");
   path = path.replace(LEGACY_ENDPOINT_SUFFIX, "").replace(/\/+$/, "");
   if (path === "") path = versionPath(type, apiStyle);
+  for (const key of [...url.searchParams.keys()]) {
+    const name = key.toLowerCase();
+    if (name === "bate" || name === "beta") url.searchParams.delete(key);
+  }
   return `${url.origin}${path}${url.search}`;
+}
+
+const LEGACY_REQUEST_QUERY_KEYS = new Set(["bate", "beta"]);
+
+/** 从旧完整地址里取出仍需随请求发送的 bate / beta 参数。 */
+export function legacyRequestQuery(input: string): string | null {
+  try {
+    const url = new URL(input.trim());
+    const params = new URLSearchParams();
+    for (const [key, value] of url.searchParams) {
+      if (LEGACY_REQUEST_QUERY_KEYS.has(key.toLowerCase())) params.append(key, value);
+    }
+    const query = params.toString();
+    return query || null;
+  } catch {
+    return null;
+  }
+}
+
+/** 连接上的附加查询参数，不含开头的问号。空值表示不附加。 */
+export function normalizeRequestQuery(input: string | null | undefined): string | null {
+  const trimmed = (input ?? "").trim().replace(/^\?+/, "");
+  if (!trimmed) return null;
+  const params = new URLSearchParams(trimmed);
+  if ([...params.keys()].some((key) => !key.trim())) throw new Error("附加查询参数格式无效");
+  const query = params.toString();
+  if (!query) throw new Error("附加查询参数格式无效");
+  return query;
+}
+
+/** 把附加查询参数拼到已经规范化的 Base URL 上。 */
+export function withRequestQuery(baseURL: string, requestQuery: string | null | undefined): string {
+  const query = normalizeRequestQuery(requestQuery);
+  if (!query) return baseURL;
+  const url = new URL(baseURL);
+  const extra = new URLSearchParams(query);
+  for (const key of new Set(extra.keys())) {
+    url.searchParams.delete(key);
+    for (const value of extra.getAll(key)) url.searchParams.append(key, value);
+  }
+  return url.href;
 }
 
 function withoutModelSuffix(name: string, model: string): string {
@@ -362,6 +408,7 @@ export function monitoredModelName(connectionName: string, model: string): strin
 
 export {
   DEFAULT_SITE_DESCRIPTION,
+  DEFAULT_SITE_MAINTENANCE_MESSAGE,
   DEFAULT_SITE_TITLE,
   SITE_DESCRIPTION_MAX,
   SITE_FOOTER_LINKS_MAX,
@@ -369,6 +416,7 @@ export {
   SITE_IMAGE_MAX_BYTES,
   SITE_IMAGE_MIMES,
   SITE_LINK_TEXT_MAX,
+  SITE_MAINTENANCE_MESSAGE_MAX,
   SITE_TITLE_MAX,
   SITE_URL_MAX,
   acceptSiteImage,
@@ -377,7 +425,9 @@ export {
   parsePublicHttpUrl,
   parseSiteDescription,
   parseSiteFooterText,
+  parseSiteMaintenanceMessage,
   parseSiteTitle,
+  siteMaintenanceMessage,
   parseThemeColor,
   readFooterLinks,
   siteImageTypesMatch,
@@ -391,24 +441,29 @@ export { templateBundle, templatesFromBundle } from "./template-bundle.ts";
 export type { TemplateBundleItem } from "./template-bundle.ts";
 export {
   DEFAULT_VISIT_LIMITS,
-  VISIT_CHUNK_DAYS,
   VISIT_OFFSET_MINUTES,
   VISIT_PERIODS,
   VISIT_RANK_LIMIT,
+  VISIT_TIMEZONE,
   addISODays,
   chartVisitDays,
-  clampVisitDays,
   fillVisitDays,
   isPublicVisitPath,
-  mergeVisitSlices,
   parseVisitPeriod,
-  readGraphqlError,
-  readVisitLimits,
-  readVisitSlice,
-  splitInclusiveDates,
+  readUmamiError,
+  readUmamiMetrics,
+  readUmamiPageviews,
+  readUmamiStats,
+  umamiRange,
   visitPeriodDays,
   zonedISODate,
 } from "./visits.ts";
 export type { VisitDay, VisitPeriod, VisitQueryLimits, VisitRank, VisitSlice } from "./visits.ts";
-export { analyticsSiteForHost, analyticsSites, normalizeAnalyticsConfig, resolveAnalyticsConfig } from "./analytics-sites.ts";
-export type { AnalyticsBeaconSite, AnalyticsConfig } from "./analytics-sites.ts";
+export {
+  DEFAULT_UMAMI_URL,
+  normalizeAnalyticsConfig,
+  umamiConfigured,
+  umamiRecorderReady,
+  umamiTrackerReady,
+} from "./analytics-sites.ts";
+export type { AnalyticsConfig } from "./analytics-sites.ts";

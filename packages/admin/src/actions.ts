@@ -31,6 +31,7 @@ import {
   parsePublicHttpUrl,
   parseSiteDescription,
   parseSiteFooterText,
+  parseSiteMaintenanceMessage,
   parseSiteTitle,
   parseThemeColor,
   templateBundle,
@@ -173,9 +174,9 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
     }
     await upsertConnection({
       id: text(form, "id") || undefined,
-      name: text(form, "name"),
       type: type as ProviderType,
       endpoint: text(form, "endpoint"),
+      requestQuery: text(form, "requestQuery") || null,
       apiStyle,
       apiKey: text(form, "apiKey"),
       enabled: form.get("enabled") === "on",
@@ -190,20 +191,21 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
     const ids = texts(form, "ids");
     const selected = await ownedConnections(actor, ids);
     const endpoint = optionalText(form, "endpoint");
+    const requestQuery = form.get("requestQueryEdit") === "on" ? (text(form, "requestQuery") || null) : undefined;
     const apiKey = optionalText(form, "apiKey");
     const apiStyle = optionalText(form, "apiStyle");
     const groupName = optionalText(form, "groupName");
     const subgroup = optionalText(form, "subgroup");
-    if (!endpoint && !apiKey && !apiStyle && !groupName && !subgroup) throw new Error("没有要修改的字段");
+    if (!endpoint && requestQuery === undefined && !apiKey && !apiStyle && !groupName && !subgroup) throw new Error("没有要修改的字段");
     if (groupName !== undefined && !canManageGroup(actor, groupName)) throw new Error("无权管理该分组");
     if (apiStyle) {
       for (const connection of selected) {
         if (!isProviderType(connection.type) || !isApiStyleFor(connection.type, apiStyle)) {
-          throw new Error(`接口与「${connection.name}」的类型不匹配`);
+          throw new Error(`接口与「${connection.subgroup?.trim() || connection.groupName?.trim() || connection.endpoint}」的类型不匹配`);
         }
       }
     }
-    await batchUpdateConnections({ ids, endpoint, apiKey, apiStyle, groupName, subgroup });
+    await batchUpdateConnections({ ids, endpoint, requestQuery, apiKey, apiStyle, groupName, subgroup });
     return;
   }
   if (op === "batch-delete-connections") {
@@ -262,20 +264,18 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
   if (op === "delete-user") return deleteAdminUser(text(form, "id"));
   if (op === "save-settings") {
     const current = await getRuntimeSettings();
-    const clearToken = form.get("clearCloudflareApiToken") === "on";
-    const typedToken = text(form, "cloudflareApiToken");
+    const clearKey = form.get("clearUmamiApiKey") === "on";
+    const typedKey = text(form, "umamiApiKey");
     await saveRuntimeSettings({
       pollIntervalSeconds: Number(text(form, "pollIntervalSeconds")),
       concurrency: Number(text(form, "concurrency")),
       retentionDays: Number(text(form, "retentionDays")),
       officialStatusIntervalSeconds: Number(text(form, "officialStatusIntervalSeconds")),
-      apiToken: clearToken ? "" : typedToken || current.apiToken,
-      accountId: text(form, "cloudflareAccountId"),
-      siteTag: text(form, "cloudflareSiteTag"),
-      beaconToken: text(form, "cloudflareBeaconToken"),
-      host: text(form, "cloudflareHost"),
-      aliases: text(form, "cloudflareAliases"),
-      cloudflareSeeded: true,
+      url: text(form, "umamiUrl"),
+      websiteId: text(form, "umamiWebsiteId"),
+      apiKey: clearKey ? "" : typedKey || current.apiKey,
+      trackerEnabled: form.get("umamiTrackerEnabled") === "on",
+      recorderEnabled: form.get("umamiRecorderEnabled") === "on",
     });
     return;
   }
@@ -294,6 +294,8 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
         icon: icons[index] ?? "",
       }))),
       themeColor: parseThemeColor(text(form, "themeColor")),
+      maintenanceEnabled: form.get("maintenanceEnabled") === "on",
+      maintenanceMessage: parseSiteMaintenanceMessage(text(form, "maintenanceMessage")),
       logo: await readAsset(form, "logo", "Logo"),
       favicon: await readAsset(form, "favicon", "Favicon"),
     });

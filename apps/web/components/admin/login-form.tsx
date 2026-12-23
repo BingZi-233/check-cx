@@ -1,13 +1,9 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
 import type { HealthStatus } from "@check-cx/domain";
 import { GithubIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { FleetLatencyBand } from "@/components/status/fleet-band";
 import type { FleetTick } from "@/components/status/readout";
 import { Wordmark } from "@/components/status/wordmark";
@@ -43,10 +39,15 @@ const SKETCH_TICKS: FleetTick[] = SKETCH.map(([ms, status], index) => ({
   silent: ms == null,
 }));
 
-export function LoginForm({ title, logoSrc }: { title: string; logoSrc: string | null }) {
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-
+export function LoginForm({
+  title,
+  logoSrc,
+  error,
+}: {
+  title: string;
+  logoSrc: string | null;
+  error?: string;
+}) {
   return (
     <main className="grid min-h-svh md:grid-cols-[1.2fr_1fr]">
       <section className="login-ink flex h-[200px] flex-col justify-between gap-2 overflow-hidden px-4 py-3 md:h-auto md:min-h-svh md:gap-8 md:px-12 md:py-12">
@@ -70,40 +71,11 @@ export function LoginForm({ title, logoSrc }: { title: string; logoSrc: string |
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
-          <Button
-            size="lg"
-            className="login-submit w-full"
-            disabled={pending}
-            aria-busy={pending}
-            onClick={() => {
-              setError("");
-              setPending(true);
-              void fetch("/api/auth/sign-in/social", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ provider: "github", callbackURL: "/admin/configs" }),
-              })
-                .then(async (response) => {
-                  const data = (await response.json()) as { url?: string; message?: string };
-                  if (data.url) {
-                    window.location.href = data.url;
-                    return;
-                  }
-                  setPending(false);
-                  setError(data.message || "没有拿到 GitHub 登录地址");
-                })
-                .catch(() => {
-                  setPending(false);
-                  setError("登录请求失败，请检查网络后重试。");
-                });
-            }}
-          >
-            {pending ? (
-              <Spinner data-icon="inline-start" aria-label="正在登录" />
-            ) : (
+          <Button size="lg" className="login-submit w-full" asChild>
+            <Link href="/admin/login/github" prefetch={false}>
               <HugeiconsIcon icon={GithubIcon} strokeWidth={2} data-icon="inline-start" />
-            )}
-            {pending ? "正在跳转至 GitHub…" : "使用 GitHub 登录"}
+              使用 GitHub 登录
+            </Link>
           </Button>
           <Link
             href="/"

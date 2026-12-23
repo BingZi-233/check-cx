@@ -193,7 +193,7 @@ function codexTemplate(
   return { name, model, type: "openai", requestHeader, metadata };
 }
 
-const CLAUDE_MODELS = ["claude-opus-5", "claude-opus-5-5", "claude-sonnet-5-5"];
+const CLAUDE_MODELS = ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-5", "claude-sonnet-5-6"];
 
 function isFable(model: string): boolean {
   return model.toLowerCase().includes("fable");
@@ -204,7 +204,7 @@ export function claudeProbeTemplates(models: readonly string[] = CLAUDE_MODELS):
   const seen = new Set<string>();
   const result: CatalogTemplate[] = [];
   for (const item of models) {
-    const model = item.trim();
+    const model = item.trim().toLowerCase();
     if (!model || isFable(model) || seen.has(model)) continue;
     seen.add(model);
     result.push({
@@ -254,11 +254,11 @@ export function templatesFromCatalog(payload: unknown): CatalogTemplate[] {
     if (!record || !isCatalogModel(record)) continue;
     recognized += 1;
     if (record.supported_in_api === false || record.visibility === "hide") continue;
-    const model = (record.slug as string).trim();
+    const model = (record.slug as string).trim().toLowerCase();
     if (seen.has(model)) continue;
     seen.add(model);
     const display = typeof record.display_name === "string" ? record.display_name.trim() : "";
-    result.push(codexTemplate(model, display || model, record, version));
+    result.push(codexTemplate(model, (display || model).toLowerCase(), record, version));
   }
   if (recognized === 0) throw new Error("模型目录格式无效");
   return result;

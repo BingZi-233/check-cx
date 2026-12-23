@@ -28,6 +28,23 @@ test("openai lists unique sorted ids and keeps the base query", async (t) => {
   assert.equal(seen?.url.includes("sk-test-secret"), false);
 });
 
+test("model listing appends the connection request query", async (t) => {
+  let seen = "";
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    seen = String(input);
+    return jsonResponse({ data: [{ id: "claude-opus-5-5" }] });
+  });
+  const models = await listProviderModels({
+    type: "anthropic",
+    apiStyle: "native",
+    baseURL: "https://cf.api.fan/v1",
+    requestQuery: "bate=true",
+    apiKey: "sk-test-secret",
+  });
+  assert.deepEqual(models, ["claude-opus-5-5"]);
+  assert.equal(seen, "https://cf.api.fan/v1/models?bate=true");
+});
+
 test("anthropic pages with after_id", async (t) => {
   const urls: string[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -1,9 +1,11 @@
 export const DEFAULT_SITE_TITLE = "Check CX";
 export const DEFAULT_SITE_DESCRIPTION = "AI 模型 API 健康监控";
+export const DEFAULT_SITE_MAINTENANCE_MESSAGE = "网站正在维护，请稍后再来。";
 
 export const SITE_TITLE_MAX = 80;
 export const SITE_DESCRIPTION_MAX = 300;
 export const SITE_FOOTER_TEXT_MAX = 400;
+export const SITE_MAINTENANCE_MESSAGE_MAX = 500;
 export const SITE_LINK_TEXT_MAX = 80;
 export const SITE_URL_MAX = 2000;
 export const SITE_FOOTER_LINKS_MAX = 12;
@@ -115,6 +117,15 @@ export function parseSiteDescription(input: string): string {
 
 export function parseSiteFooterText(input: string): string {
   return siteText(input, "页脚文字", SITE_FOOTER_TEXT_MAX);
+}
+
+export function parseSiteMaintenanceMessage(input: string): string {
+  return siteText(input, "维护说明", SITE_MAINTENANCE_MESSAGE_MAX);
+}
+
+export function siteMaintenanceMessage(input: string): string {
+  const value = input.trim();
+  return value || DEFAULT_SITE_MAINTENANCE_MESSAGE;
 }
 
 export function parsePublicHttpUrl(input: string, label: string): string {

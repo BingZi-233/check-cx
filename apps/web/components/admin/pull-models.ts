@@ -4,6 +4,7 @@ export async function pullProviderModels(input: {
   type: string;
   apiStyle: string;
   baseURL: string;
+  requestQuery?: string;
   apiKey: string;
   connectionId?: string;
 }): Promise<string[]> {
@@ -16,6 +17,7 @@ export async function pullProviderModels(input: {
         type: input.type,
         apiStyle: input.apiStyle,
         baseURL: input.baseURL,
+        requestQuery: input.requestQuery ?? "",
         apiKey: input.apiKey,
         connectionId: input.connectionId || undefined,
       }),

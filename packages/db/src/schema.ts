@@ -55,10 +55,10 @@ export const checkModels = pgTable(
 
 export const checkConnections = pgTable("check_connections", {
   id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
   type: text("type").notNull(),
   apiStyle: text("api_style").notNull(),
   endpoint: text("endpoint").notNull(),
+  requestQuery: text("request_query"),
   apiKey: text("api_key").notNull(),
   enabled: boolean("enabled").notNull().default(true),
   isMaintenance: boolean("is_maintenance").notNull().default(false),
@@ -139,13 +139,12 @@ export const runtimeSettings = pgTable("runtime_settings", {
   concurrency: integer("concurrency").notNull(),
   retentionDays: integer("retention_days").notNull(),
   officialStatusIntervalSeconds: integer("official_status_interval_seconds").notNull(),
-  cloudflareApiToken: text("cloudflare_api_token").notNull().default(""),
-  cloudflareAccountId: text("cloudflare_account_id").notNull().default(""),
-  cloudflareSiteTag: text("cloudflare_site_tag").notNull().default(""),
-  cloudflareBeaconToken: text("cloudflare_beacon_token").notNull().default(""),
-  cloudflareHost: text("cloudflare_host").notNull().default(""),
-  cloudflareAliases: text("cloudflare_aliases").notNull().default(""),
-  cloudflareSeeded: boolean("cloudflare_seeded").notNull().default(false),
+  umamiUrl: text("umami_url").notNull().default(""),
+  umamiWebsiteId: text("umami_website_id").notNull().default(""),
+  umamiApiKey: text("umami_api_key").notNull().default(""),
+  umamiTrackerEnabled: boolean("umami_tracker_enabled").notNull().default(true),
+  umamiRecorderEnabled: boolean("umami_recorder_enabled").notNull().default(false),
+  umamiSeeded: boolean("umami_seeded").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -162,6 +161,8 @@ export const siteSettings = pgTable("site_settings", {
   footerText: text("footer_text").notNull(),
   footerLinks: jsonb("footer_links").$type<SiteFooterLink[]>().notNull(),
   themeColor: text("theme_color"),
+  maintenanceEnabled: boolean("maintenance_enabled").notNull().default(false),
+  maintenanceMessage: text("maintenance_message").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

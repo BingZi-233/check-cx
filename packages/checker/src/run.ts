@@ -8,6 +8,7 @@ import {
   DEGRADED_THRESHOLD_MS,
   HEALTH_CHECK_TIMEOUT_MS,
   canonicalApiStyle,
+  withRequestQuery,
   type HealthStatus,
   type ResolvedCheckTarget,
 } from "@check-cx/domain";
@@ -104,7 +105,7 @@ function providerBaseURL(endpoint: string): string {
 }
 
 function createModel(target: ResolvedCheckTarget) {
-  const endpoint = target.endpoint.trim();
+  const endpoint = withRequestQuery(target.endpoint.trim(), target.requestQuery);
   const { modelId, reasoningEffort } = parseModel(target.model);
   const metadata = target.metadata
     ? Object.fromEntries(Object.entries(target.metadata).filter(([key]) => !EXCLUDED_METADATA_KEYS.has(key)))

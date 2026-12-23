@@ -10,7 +10,7 @@ export async function BoardPage({ searchParams, overview = false }: { searchPara
   const params = await searchParams;
   const [rows, groups, notices, official, settings, site, names] = await Promise.all([
     listBoardSnapshots(),
-    overview ? listGroups() : [],
+    listGroups(),
     listActiveNotifications(),
     listOfficialStatuses(),
     getRuntimeSettings(),

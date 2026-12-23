@@ -137,7 +137,6 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
     .select({
       id: checkConfigs.id,
       configEnabled: checkConfigs.enabled,
-      connectionName: checkConnections.name,
       type: checkConnections.type,
       endpoint: checkConnections.endpoint,
       connectionEnabled: checkConnections.enabled,
@@ -154,7 +153,7 @@ export async function syncSnapshotIdentity(configId: string): Promise<void> {
   const row = rows[0];
   if (!row) return;
   const identity = {
-    name: monitoredModelName(row.connectionName, row.model),
+    name: monitoredModelName(row.subgroup?.trim() || row.groupName?.trim() || "", row.model),
     type: row.type,
     model: row.model,
     groupName: row.groupName,

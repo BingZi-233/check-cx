@@ -77,7 +77,7 @@ export function templatesFromBundle(payload: unknown): TemplateBundleItem[] {
   for (const item of root.templates) {
     const record = recordOf(item);
     if (!record) throw new Error("模板包格式无效");
-    const name = typeof record.name === "string" ? record.name.trim() : "";
+    const name = typeof record.name === "string" ? record.name.trim().toLowerCase() : "";
     const type = typeof record.type === "string" ? record.type.trim() : "";
     if (!name || !isTemplateType(type)) throw new Error("模板包格式无效");
     let id: string | undefined;
@@ -102,7 +102,7 @@ export function templateBundle(templates: TemplateBundleItem[]): { version: 1; t
     version: 1,
     templates: templates.map((template) => ({
       ...(template.id ? { id: template.id } : {}),
-      name: template.name,
+      name: template.name.trim().toLowerCase(),
       type: template.type,
       requestHeader: template.requestHeader,
       metadata: template.metadata,

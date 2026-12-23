@@ -84,6 +84,10 @@ export function groupLabel(name: string | null): string {
   return name?.trim() || "未分组";
 }
 
+export function connectionGroupLabel(subgroup: string | null, groupName: string | null): string {
+  return subgroup?.trim() || groupLabel(groupName);
+}
+
 export function rowDomId(configId: string): string {
   return `row-${configId}`;
 }
@@ -243,7 +247,7 @@ export function ticksFromRows(rows: BoardRow[]): FleetTick[] {
       latencyMs == null;
     return {
       id: row.configId,
-      name: row.name,
+      name: `${connectionGroupLabel(row.subgroup, row.groupName)} / ${row.model}`,
       model: row.model,
       group: groupLabel(row.groupName),
       status,

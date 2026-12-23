@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import { pullProviderModels } from "@/components/admin/pull-models";
 import { MetadataEditor } from "@/components/admin/metadata-editor";
-import { canonicalApiStyle, defaultApiStyle, isApiStyleFor, isProviderType, type ApiStyle, type ProviderType } from "@check-cx/domain";
+import { canonicalApiStyle, defaultApiStyle, isApiStyleFor, isProviderType, legacyRequestQuery, type ApiStyle, type ProviderType } from "@check-cx/domain";
 import { apiStyleOptions, LEVELS, PROVIDERS } from "@/components/admin/meta";
 
 function withCurrent(
@@ -32,6 +32,109 @@ function withCurrent(
 ): readonly (readonly [string, string])[] {
   if (!current || options.some(([value]) => value === current)) return options;
   return [...options, [current, current]];
+}
+
+type QueryPair = { key: string; value: string };
+
+function pairsFromQuery(query: string): QueryPair[] {
+  const trimmed = query.trim().replace(/^\?+/, "");
+  if (!trimmed) return [{ key: "", value: "" }];
+  const pairs = [...new URLSearchParams(trimmed).entries()].map(([key, value]) => ({ key, value }));
+  return pairs.length > 0 ? pairs : [{ key: "", value: "" }];
+}
+
+function queryFromPairs(pairs: QueryPair[]): string {
+  const params = new URLSearchParams();
+  for (const pair of pairs) {
+    const key = pair.key.trim();
+    if (!key) continue;
+    params.append(key, pair.value);
+  }
+  return params.toString();
+}
+
+function mergeQueryPairs(pairs: QueryPair[], query: string): QueryPair[] {
+  const next = pairs.filter((pair) => pair.key.trim() || pair.value.trim());
+  for (const item of pairsFromQuery(query)) {
+    if (!item.key) continue;
+    const index = next.findIndex((pair) => pair.key === item.key);
+    if (index >= 0) next[index] = item;
+    else next.push(item);
+  }
+  return next.length > 0 ? next : [{ key: "", value: "" }];
+}
+
+export function RequestQueryFields({
+  idPrefix,
+  pairs,
+  onChange,
+  disabled = false,
+}: {
+  idPrefix: string;
+  pairs: QueryPair[];
+  onChange: (pairs: QueryPair[]) => void;
+  disabled?: boolean;
+}) {
+  const query = queryFromPairs(pairs);
+
+  function update(index: number, patch: Partial<QueryPair>) {
+    onChange(pairs.map((pair, currentIndex) => (currentIndex === index ? { ...pair, ...patch } : pair)));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <input type="hidden" name="requestQuery" value={query} disabled={disabled} />
+      {pairs.map((pair, index) => (
+        <div key={index} className="flex items-center gap-2">
+          <Input
+            id={index === 0 ? `${idPrefix}-request-query` : undefined}
+            aria-label={`参数名 ${index + 1}`}
+            value={pair.key}
+            disabled={disabled}
+            className="font-mono"
+            placeholder="参数名，如 bate"
+            onChange={(event) => update(index, { key: event.target.value })}
+          />
+          <span className="text-muted-foreground">=</span>
+          <Input
+            aria-label={`参数值 ${index + 1}`}
+            value={pair.value}
+            disabled={disabled}
+            className="font-mono"
+            placeholder="参数值，如 true"
+            onChange={(event) => update(index, { value: event.target.value })}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled || (pairs.length === 1 && !pair.key && !pair.value)}
+            onClick={() => {
+              const next = pairs.filter((_, currentIndex) => currentIndex !== index);
+              onChange(next.length > 0 ? next : [{ key: "", value: "" }]);
+            }}
+          >
+            删除
+          </Button>
+        </div>
+      ))}
+      <Button type="button" variant="outline" disabled={disabled} onClick={() => onChange([...pairs, { key: "", value: "" }])}>
+        添加参数
+      </Button>
+    </div>
+  );
+}
+
+function stripLegacyQuery(value: string): string {
+  try {
+    const url = new URL(value.trim());
+    for (const key of [...url.searchParams.keys()]) {
+      const name = key.toLowerCase();
+      if (name === "bate" || name === "beta") url.searchParams.delete(key);
+    }
+    return `${url.origin}${url.pathname}${url.search}`;
+  } catch {
+    return value;
+  }
 }
 
 function Cluster({ title, children }: { title: string; children: ReactNode }) {
@@ -137,9 +240,9 @@ function styleOf(type: ProviderType, value: string | undefined): ApiStyle {
 }
 
 export type ConnectionDraft = {
-  name: string;
   type: string;
   endpoint: string;
+  requestQuery?: string | null;
   apiStyle?: string;
   maskedKey: string;
   enabled: boolean;
@@ -173,6 +276,8 @@ export function ConnectionFields({
   const [type, setType] = useState<ProviderType>(providerOf(draft?.type));
   const [apiStyle, setApiStyle] = useState<ApiStyle>(styleOf(providerOf(draft?.type), draft?.apiStyle));
   const [endpoint, setEndpoint] = useState(draft?.endpoint ?? "");
+  const [queryPairs, setQueryPairs] = useState<QueryPair[]>(() => pairsFromQuery(draft?.requestQuery ?? ""));
+  const requestQuery = queryFromPairs(queryPairs);
   const [apiKey, setApiKey] = useState("");
   const [fetched, setFetched] = useState<string[]>([]);
   const [extra, setExtra] = useState<string[]>([]);
@@ -279,6 +384,7 @@ export function ConnectionFields({
         type,
         apiStyle,
         baseURL: endpoint,
+        requestQuery: requestQuery || legacyRequestQuery(endpoint) || "",
         apiKey,
         connectionId: apiKey ? undefined : connectionId,
       });
@@ -326,7 +432,6 @@ export function ConnectionFields({
         </span>
       ))}
       <Cluster title="基本信息">
-        <TextField id={`${idPrefix}-name`} name="name" label="名称" defaultValue={draft?.name ?? ""} required />
         <Field>
           <FieldLabel htmlFor={`${idPrefix}-type`}>类型</FieldLabel>
           <NativeSelect id={`${idPrefix}-type`} name="type" value={type} className="w-full" onChange={(event) => changeType(event.target.value)}>
@@ -380,9 +485,25 @@ export function ConnectionFields({
             value={endpoint}
             required
             className="font-mono"
-            onChange={(event) => setEndpoint(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              setEndpoint(next);
+              const extracted = legacyRequestQuery(next);
+              if (extracted) setQueryPairs((current) => mergeQueryPairs(current, extracted));
+            }}
+            onBlur={() => {
+              const extracted = legacyRequestQuery(endpoint);
+              if (!extracted) return;
+              setQueryPairs((current) => mergeQueryPairs(current, extracted));
+              setEndpoint(stripLegacyQuery(endpoint));
+            }}
           />
-          <FieldDescription id={`${idPrefix}-endpoint-help`}>填到版本路径，如 https://api.openai.com/v1，无需 /chat/completions。</FieldDescription>
+          <FieldDescription id={`${idPrefix}-endpoint-help`}>填到版本路径，如 https://api.openai.com/v1，无需 /chat/completions。如果粘贴了 ?bate=true，会自动挪到下面。</FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${idPrefix}-request-query`}>附加查询参数</FieldLabel>
+          <RequestQueryFields idPrefix={idPrefix} pairs={queryPairs} onChange={setQueryPairs} />
+          <FieldDescription id={`${idPrefix}-request-query-help`}>分别填写参数名和参数值。多个参数会自动用 & 连接，不用手写。</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor={`${idPrefix}-key`}>API key</FieldLabel>

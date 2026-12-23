@@ -8,6 +8,7 @@ export async function fetchModelList(
     type?: unknown;
     apiStyle?: unknown;
     baseURL?: unknown;
+    requestQuery?: unknown;
     apiKey?: unknown;
     connectionId?: unknown;
   },
@@ -15,6 +16,7 @@ export async function fetchModelList(
   const type = String(input.type ?? "").trim();
   const apiStyle = String(input.apiStyle ?? "").trim();
   const baseURL = String(input.baseURL ?? "").trim();
+  const requestQuery = input.requestQuery === undefined ? undefined : String(input.requestQuery ?? "").trim();
   let apiKey = String(input.apiKey ?? "").trim();
   const connectionId = String(input.connectionId ?? "").trim();
   if (!isProviderType(type)) throw new Error("提供商类型无效");
@@ -27,5 +29,5 @@ export async function fetchModelList(
     apiKey = current.apiKey;
   }
   if (!apiKey) throw new Error("请填写 API key");
-  return listProviderModels({ type, apiStyle, baseURL, apiKey });
+  return listProviderModels({ type, apiStyle, baseURL, requestQuery, apiKey });
 }

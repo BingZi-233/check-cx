@@ -37,16 +37,10 @@ docker compose up -d --build
 | `CHECK_CONCURRENCY` | 否 | 首次默认 30 |
 | `HISTORY_RETENTION_DAYS` | 否 | 首次默认 30 |
 | `OFFICIAL_STATUS_CHECK_INTERVAL_SECONDS` | 否 | 首次默认 300 |
-| `CLOUDFLARE_WEB_ANALYTICS_TOKEN` | 否 | 公开页面信标里的 token。不设置则不加载信标 |
-| `CLOUDFLARE_ACCOUNT_ID` | 否 | Cloudflare 账号 ID。和下面两项一起设置后，管理后台「访问」才读数 |
-| `CLOUDFLARE_WEB_ANALYTICS_SITE_TAG` | 否 | Web Analytics 站点编号，在分析页地址里，不是信标 token |
-| `CLOUDFLARE_API_TOKEN` | 否 | 只读令牌，权限为 Account Analytics Read |
-| `CLOUDFLARE_WEB_ANALYTICS_HOST` | 否 | 上面这组信标对应的主机名，默认 `check-cx.org`。子域名一并计入 |
-| `CLOUDFLARE_WEB_ANALYTICS_ALIASES` | 否 | 其他主机名，格式 `主机名\|站点编号\|信标 token`，多条用分号隔开。不需要把域名接到本账号。后台会把这些站点和主站加总 |
 
 首个管理员用 `INITIAL_ADMIN_EMAIL` 写入。之后的邀请在管理后台维护，存在 `admin_users`。能被邀请的都是管理员。GitHub 账号邮箱必须与邀请邮箱一致。
 
-访问统计走 Cloudflare Web Analytics。下面这组变量只在第一次迁移时写入运行设置，之后在 `/admin/settings` 修改，再改环境变量不会覆盖。管理后台「访问」按 Cloudflare 还能查到的范围展示，大约六个月；单次查询按大约 90 天拆开。超过约 7 天的数字是抽样估计。只读令牌只放在服务端。
+访问统计走 Umami。地址、网站 ID、API 密钥，以及跟踪代码和记录器代码的开关，都在 `/admin/settings` 填写，不读环境变量。公开页面按开关加载 `script.js` 和 `recorder.js`。记录器依赖跟踪代码。管理后台「访问」按北京时间读取浏览量、访问、页面、来源、地区和设备。API 密钥只放在服务端。
 
 ## 对外接口
 

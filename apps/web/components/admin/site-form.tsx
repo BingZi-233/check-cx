@@ -7,6 +7,7 @@ import {
   SITE_FOOTER_LINKS_MAX,
   SITE_FOOTER_TEXT_MAX,
   SITE_LINK_TEXT_MAX,
+  SITE_MAINTENANCE_MESSAGE_MAX,
   SITE_TITLE_MAX,
   SITE_URL_MAX,
   type SiteFooterLink,
@@ -16,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon,image/vnd.microsoft.icon";
@@ -32,6 +34,8 @@ export interface SiteFormValues {
   footerText: string;
   footerLinks: SiteFooterLink[];
   themeColor: string | null;
+  maintenanceEnabled: boolean;
+  maintenanceMessage: string;
 }
 
 type Source = "keep" | "upload" | "url" | "clear";
@@ -295,6 +299,28 @@ export function SiteForm({ site }: { site: SiteFormValues }) {
         </SettingCard>
         <SettingCard>
           <ThemeColorField value={site.themeColor} />
+        </SettingCard>
+        <SettingCard>
+          <div className="flex flex-col gap-4">
+            <Field orientation="horizontal">
+              <Switch id="site-maintenance" name="maintenanceEnabled" value="on" defaultChecked={site.maintenanceEnabled} />
+              <div className="flex min-w-0 flex-col gap-1">
+                <FieldLabel htmlFor="site-maintenance">全站维护</FieldLabel>
+                <FieldDescription>开启后，公开页面换成维护界面。管理后台仍可进入。</FieldDescription>
+              </div>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="site-maintenance-message">维护说明</FieldLabel>
+              <Textarea
+                id="site-maintenance-message"
+                name="maintenanceMessage"
+                maxLength={SITE_MAINTENANCE_MESSAGE_MAX}
+                defaultValue={site.maintenanceMessage}
+                placeholder="网站正在维护，请稍后再来。"
+              />
+              <FieldDescription>留空时显示默认说明。</FieldDescription>
+            </Field>
+          </div>
         </SettingCard>
       </div>
     </form>

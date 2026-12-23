@@ -40,7 +40,7 @@ export const ADMIN_SECTIONS = [
   {
     id: "visits",
     label: "访问",
-    description: "公开页面的浏览量、来源、地区和设备，数据来自 Cloudflare Web Analytics。已配置的域名会加总。大约可查六个月，超过约 7 天的数字是抽样估计。",
+    description: "公开页面的浏览量、来源、地区和设备，数据来自 Umami。",
     create: "",
     createTitle: "",
     createDescription: "",
@@ -58,7 +58,7 @@ export const ADMIN_SECTIONS = [
   {
     id: "site",
     label: "网站",
-    description: "标题、说明、标志、页脚和主题色。公开面板和管理后台一起用。",
+    description: "标题、说明、标志、页脚、主题色和全站维护。公开面板和管理后台一起用。",
     create: "",
     createTitle: "",
     createDescription: "",
@@ -67,7 +67,7 @@ export const ADMIN_SECTIONS = [
   {
     id: "settings",
     label: "运行设置",
-    description: "检查间隔、并发、保留时间，以及 Cloudflare 访问统计。保存后以这里的值为准。",
+    description: "检查间隔、并发、保留时间，以及 Umami 跟踪代码和记录器代码。保存后以这里的值为准。",
     create: "",
     createTitle: "",
     createDescription: "",
@@ -88,7 +88,7 @@ export function sectionMeta(value: string) {
 const STYLE_LABEL: Record<string, string> = {
   "openai:openai-completions": "openai-completions",
   "openai:openai-responses": "openai-responses",
-  "anthropic:native": "Messages",
+  "anthropic:native": "messages",
   "gemini:native": "原生",
   "gemini:chat": "openai-completions",
 };

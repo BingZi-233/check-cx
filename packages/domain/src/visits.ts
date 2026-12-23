@@ -2,11 +2,9 @@ export const VISIT_PERIODS = ["7d", "30d", "90d", "180d"] as const;
 
 export type VisitPeriod = (typeof VISIT_PERIODS)[number];
 
-/** 面板按北京时间切日。Cloudflare 的 date 维度没有单独时区参数。 */
+/** 面板按北京时间切日。 */
 export const VISIT_OFFSET_MINUTES = 8 * 60;
-
-/** 单次查询留出余量，避开 Cloudflare 约 93 天的宽度上限。 */
-export const VISIT_CHUNK_DAYS = 90;
+export const VISIT_TIMEZONE = "Asia/Shanghai";
 
 export const VISIT_RANK_LIMIT = 8;
 
@@ -36,7 +34,7 @@ export interface VisitQueryLimits {
 }
 
 export const DEFAULT_VISIT_LIMITS: VisitQueryLimits = {
-  maxDays: VISIT_CHUNK_DAYS,
+  maxDays: 180,
   retainDays: 180,
 };
 
@@ -63,89 +61,66 @@ export function addISODays(iso: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function splitInclusiveDates(
-  start: string,
-  end: string,
-  maxDays: number,
-): { start: string; end: string }[] {
-  if (!parseISODate(start) || !parseISODate(end) || start > end) return [];
-  const span = Math.max(1, Math.trunc(maxDays));
-  const chunks: { start: string; end: string }[] = [];
-  let cursor = start;
-  for (let guard = 0; guard < 400 && cursor <= end; guard += 1) {
-    const chunkEnd = addISODays(cursor, span - 1);
-    const bounded = chunkEnd < end ? chunkEnd : end;
-    chunks.push({ start: cursor, end: bounded });
-    const next = addISODays(bounded, 1);
-    if (next <= cursor) break;
-    cursor = next;
-  }
-  return chunks;
-}
-
-export function clampVisitDays(days: number, limits: VisitQueryLimits): number {
-  const retain = Math.max(1, Math.trunc(limits.retainDays));
-  return Math.max(1, Math.min(Math.trunc(days), retain));
-}
-
-export function readVisitLimits(settings: unknown): VisitQueryLimits {
-  const maxDays = daysFromSeconds(readNumber(record(settings).maxDuration));
-  const retainDays = daysFromSeconds(readNumber(record(settings).notOlderThan));
-  return {
-    maxDays: maxDays ?? DEFAULT_VISIT_LIMITS.maxDays,
-    retainDays: retainDays ?? DEFAULT_VISIT_LIMITS.retainDays,
-  };
-}
-
-export function readGraphqlError(payload: unknown): string | null {
-  const errors = record(payload).errors;
-  if (!Array.isArray(errors) || errors.length === 0) return null;
-  const messages = errors.map((item) => {
-    const message = record(item).message;
-    return typeof message === "string" && message.trim() ? message.trim() : "未知错误";
-  });
-  return messages.join("；");
-}
-
 export function isPublicVisitPath(path: string): boolean {
   if (!path.startsWith("/") || path.startsWith("//")) return false;
   if (path.startsWith("/admin") || path.startsWith("/api") || path.startsWith("/_next")) return false;
   return true;
 }
 
-export function readVisitSlice(account: unknown): VisitSlice {
-  const source = record(account);
-  const days: VisitDay[] = [];
-  let sampleInterval = 1;
-  for (const row of asList(source.days)) {
-    const date = visitDayKey(record(record(row).dimensions).date);
-    if (!date) continue;
-    days.push({
-      date,
-      pageviews: readCount(record(row).count),
-      visits: readCount(record(record(row).sum).visits),
-    });
-    sampleInterval = Math.max(sampleInterval, readSample(row));
-  }
+export function umamiRange(period: VisitPeriod, now = new Date()): { start: string; end: string; startAt: number; endAt: number } {
+  const days = visitPeriodDays(period);
+  const end = zonedISODate(now);
+  const start = addISODays(end, -(days - 1));
   return {
-    days,
-    paths: ranksFrom(source.paths, "requestPath", isPublicVisitPath),
-    referrers: ranksFrom(source.referrers, "refererHost"),
-    countries: ranksFrom(source.countries, "countryName"),
-    devices: ranksFrom(source.devices, "deviceType"),
-    sampleInterval,
+    start,
+    end,
+    startAt: zonedDayBound(start, false),
+    endAt: zonedDayBound(end, true),
   };
 }
 
-export function mergeVisitSlices(slices: VisitSlice[]): VisitSlice {
+export function readUmamiStats(payload: unknown): { pageviews: number; visits: number } {
+  const source = record(payload);
   return {
-    days: mergeVisitDays(slices.flatMap((slice) => slice.days)),
-    paths: topVisitRanks(slices.flatMap((slice) => slice.paths), VISIT_RANK_LIMIT),
-    referrers: topVisitRanks(slices.flatMap((slice) => slice.referrers), VISIT_RANK_LIMIT),
-    countries: topVisitRanks(slices.flatMap((slice) => slice.countries), VISIT_RANK_LIMIT),
-    devices: topVisitRanks(slices.flatMap((slice) => slice.devices), 6),
-    sampleInterval: slices.reduce((max, slice) => Math.max(max, slice.sampleInterval), 1),
+    pageviews: readMetric(source.pageviews),
+    visits: readMetric(source.visits),
   };
+}
+
+export function readUmamiPageviews(payload: unknown): VisitDay[] {
+  const source = record(payload);
+  const visits = new Map<string, number>();
+  for (const row of asList(source.sessions)) {
+    const date = visitDayKey(record(row).x);
+    if (date) visits.set(date, readCount(record(row).y));
+  }
+  const days: VisitDay[] = [];
+  for (const row of asList(source.pageviews)) {
+    const date = visitDayKey(record(row).x);
+    if (!date) continue;
+    days.push({
+      date,
+      pageviews: readCount(record(row).y),
+      visits: visits.get(date) ?? 0,
+    });
+  }
+  return days;
+}
+
+export function readUmamiMetrics(payload: unknown, accept?: (label: string) => boolean): VisitRank[] {
+  const ranks: VisitRank[] = [];
+  for (const row of asList(payload)) {
+    const label = text(record(row).x);
+    if (!label || (accept && !accept(label))) continue;
+    ranks.push({ label, pageviews: readCount(record(row).y) });
+  }
+  return ranks.slice(0, VISIT_RANK_LIMIT);
+}
+
+export function readUmamiError(payload: unknown): string | null {
+  const error = record(record(payload).error);
+  const message = text(error.message);
+  return message || null;
 }
 
 export function fillVisitDays(start: string, end: string, rows: VisitDay[]): VisitDay[] {
@@ -204,14 +179,10 @@ function topVisitRanks(rows: VisitRank[], limit: number): VisitRank[] {
     .slice(0, limit);
 }
 
-function ranksFrom(value: unknown, dimension: string, accept?: (label: string) => boolean): VisitRank[] {
-  const ranks: VisitRank[] = [];
-  for (const row of asList(value)) {
-    const label = text(record(record(row).dimensions)[dimension]);
-    if (!label || (accept && !accept(label))) continue;
-    ranks.push({ label, pageviews: readCount(record(row).count) });
-  }
-  return ranks;
+function zonedDayBound(iso: string, end: boolean): number {
+  const stamp = end ? `${iso}T23:59:59.999+08:00` : `${iso}T00:00:00.000+08:00`;
+  const value = Date.parse(stamp);
+  return Number.isFinite(value) ? value : 0;
 }
 
 function visitDayKey(value: unknown): string | null {
@@ -220,20 +191,15 @@ function visitDayKey(value: unknown): string | null {
   return match ? match[1] : null;
 }
 
-function readSample(row: unknown): number {
-  const value = readNumber(record(record(row).avg).sampleInterval);
-  return value != null && value > 0 ? value : 1;
+function readMetric(value: unknown): number {
+  if (value && typeof value === "object" && "value" in value) return readCount((value as { value: unknown }).value);
+  return readCount(value);
 }
 
 function readCount(value: unknown): number {
   const number = readNumber(value);
   if (number == null || number < 0) return 0;
   return Math.round(number);
-}
-
-function daysFromSeconds(seconds: number | null): number | null {
-  if (seconds == null || seconds <= 0) return null;
-  return Math.max(1, Math.floor(seconds / 86_400) - 1);
 }
 
 function readNumber(value: unknown): number | null {

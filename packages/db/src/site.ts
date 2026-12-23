@@ -7,12 +7,14 @@ import {
   parsePublicHttpUrl,
   parseSiteDescription,
   parseSiteFooterText,
+  parseSiteMaintenanceMessage,
   parseSiteTitle,
   parseThemeColor,
   readFooterLinks,
   type SiteFooterLink,
 } from "@check-cx/domain";
 import { getDb, getSql } from "./client.ts";
+import { bumpRevision } from "./revision.ts";
 import { siteSettings } from "./schema.ts";
 
 export type SiteAssetWrite =
@@ -27,6 +29,8 @@ export interface SiteSettingsWrite {
   footerText: string;
   footerLinks: SiteFooterLink[];
   themeColor: string | null;
+  maintenanceEnabled: boolean;
+  maintenanceMessage: string;
   logo: SiteAssetWrite;
   favicon: SiteAssetWrite;
 }
@@ -56,6 +60,8 @@ function emptySite(): SiteSettings {
     footerText: "",
     footerLinks: [],
     themeColor: null,
+    maintenanceEnabled: false,
+    maintenanceMessage: "",
     updatedAt: new Date(0),
   };
 }
@@ -89,6 +95,8 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       footerText: siteSettings.footerText,
       footerLinks: siteSettings.footerLinks,
       themeColor: siteSettings.themeColor,
+      maintenanceEnabled: siteSettings.maintenanceEnabled,
+      maintenanceMessage: siteSettings.maintenanceMessage,
       updatedAt: siteSettings.updatedAt,
     })
     .from(siteSettings)
@@ -108,6 +116,8 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     footerText: row.footerText ?? "",
     footerLinks: readFooterLinks(row.footerLinks),
     themeColor: safeTheme(row.themeColor),
+    maintenanceEnabled: flag(row.maintenanceEnabled),
+    maintenanceMessage: row.maintenanceMessage ?? "",
     updatedAt: asDate(row.updatedAt),
   };
 }
@@ -145,6 +155,8 @@ export async function saveSiteSettings(next: SiteSettingsWrite): Promise<void> {
   const footerText = parseSiteFooterText(next.footerText);
   const footerLinks = parseFooterLinks(next.footerLinks);
   const themeColor = next.themeColor ? parseThemeColor(next.themeColor) : null;
+  const maintenanceEnabled = next.maintenanceEnabled === true;
+  const maintenanceMessage = parseSiteMaintenanceMessage(next.maintenanceMessage);
   const logo = bindAsset(next.logo, "Logo 链接");
   const favicon = bindAsset(next.favicon, "Favicon 链接");
   const links = JSON.stringify(footerLinks);
@@ -153,7 +165,8 @@ export async function saveSiteSettings(next: SiteSettingsWrite): Promise<void> {
       id, title, description,
       logo_url, logo_data, logo_mime,
       favicon_url, favicon_data, favicon_mime,
-      footer_text, footer_links, theme_color, updated_at
+      footer_text, footer_links, theme_color,
+      maintenance_enabled, maintenance_message, updated_at
     ) VALUES (
       1, ${title}, ${description},
       ${logo.url}::text,
@@ -162,7 +175,8 @@ export async function saveSiteSettings(next: SiteSettingsWrite): Promise<void> {
       ${favicon.url}::text,
       CASE WHEN ${favicon.mode} = 'upload' THEN decode(${favicon.hex}, 'hex') ELSE NULL END,
       ${favicon.mime}::text,
-      ${footerText}, ${links}::jsonb, ${themeColor}::text, now()
+      ${footerText}, ${links}::jsonb, ${themeColor}::text,
+      ${maintenanceEnabled}, ${maintenanceMessage}, now()
     )
     ON CONFLICT (id) DO UPDATE SET
       title = EXCLUDED.title,
@@ -184,6 +198,9 @@ export async function saveSiteSettings(next: SiteSettingsWrite): Promise<void> {
       footer_text = EXCLUDED.footer_text,
       footer_links = EXCLUDED.footer_links,
       theme_color = EXCLUDED.theme_color,
+      maintenance_enabled = EXCLUDED.maintenance_enabled,
+      maintenance_message = EXCLUDED.maintenance_message,
       updated_at = now()
   `;
+  await bumpRevision();
 }

@@ -1,6 +1,6 @@
 import type { VisitPeriod } from "@check-cx/domain";
 import { VisitPeriodSwitch } from "@/components/admin/visit-period";
-import type { VisitReport } from "@/lib/cloudflare-analytics";
+import type { VisitReport } from "@/lib/umami-analytics";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -18,10 +18,10 @@ export function VisitPanel({ period, report }: { period: VisitPeriod; report: Vi
     return (
       <Empty className="min-h-64 border border-dashed border-border bg-card">
         <EmptyHeader>
-          <EmptyTitle>还没有接上 Cloudflare</EmptyTitle>
+          <EmptyTitle>还没有接上 Umami</EmptyTitle>
           <EmptyDescription>
-            在运行设置里填写{report.missing.join("、")}。站点编号和信标 token 不是同一个值。
-            {report.beacon ? "" : " 公开页面还要填写信标 token。"}
+            在运行设置里填写{report.missing.join("、")}。
+            {report.tracker ? "" : " 公开页面还要填写网站 ID，并打开跟踪代码。"}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -47,27 +47,15 @@ function VisitReady({ report }: { report: Extract<VisitReport, { status: "ready"
   const max = Math.max(1, ...report.chart.map((day) => day.pageviews));
   return (
     <>
-      {report.beacon ? null : (
+      {report.tracker ? null : (
         <Alert>
-          <AlertTitle>公开页面还没有信标</AlertTitle>
-          <AlertDescription>在运行设置里填写信标 token 之后，新的访问才会记入。</AlertDescription>
+          <AlertTitle>公开页面还没有统计脚本</AlertTitle>
+          <AlertDescription>在运行设置里填写网站 ID 并打开跟踪代码之后，新的访问才会记入。</AlertDescription>
         </Alert>
       )}
-      {report.sampled ? (
-        <Alert>
-          <AlertTitle>这组数字是抽样估计</AlertTitle>
-          <AlertDescription>Cloudflare 只完整保留大约 7 天，更早的浏览会按抽样汇总。</AlertDescription>
-        </Alert>
-      ) : null}
-      {report.clamped ? (
-        <Alert>
-          <AlertTitle>范围已缩短</AlertTitle>
-          <AlertDescription>Cloudflare 当前只能查到 {report.start} – {report.end}。</AlertDescription>
-        </Alert>
-      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Metric label="浏览量" value={report.pageviews} hint="页面被打开的次数" />
-        <Metric label="站外进入" value={report.visits} hint="从其他网站点进来的浏览" />
+        <Metric label="访问" value={report.visits} hint="Umami 统计的访问次数" />
       </div>
       <Card className="gap-0 py-0">
         <CardHeader className="border-b py-3">
@@ -162,7 +150,7 @@ function regionLabel(code: string): string {
 
 function deviceLabel(value: string): string {
   const key = value.toLowerCase();
-  if (key === "desktop") return "桌面";
+  if (key === "desktop" || key === "laptop") return "桌面";
   if (key === "mobile") return "手机";
   if (key === "tablet") return "平板";
   return value || "未知";

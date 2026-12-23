@@ -28,7 +28,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type {
   listAdminUsers,
@@ -440,13 +440,12 @@ export function SettingsForm({ settings }: {
     concurrency: number;
     retentionDays: number;
     officialStatusIntervalSeconds: number;
-    accountId: string;
-    siteTag: string;
-    beaconToken: string;
-    host: string;
-    aliases: string;
-    apiTokenSet: boolean;
-    apiTokenHint: string;
+    umamiUrl: string;
+    umamiWebsiteId: string;
+    umamiApiKeySet: boolean;
+    umamiApiKeyHint: string;
+    umamiTrackerEnabled: boolean;
+    umamiRecorderEnabled: boolean;
   };
 }) {
   return (
@@ -463,10 +462,8 @@ export function SettingsForm({ settings }: {
           </SettingCard>
         ))}
         {[
-          { id: "settings-analytics-host", name: "cloudflareHost", label: "主机名", value: settings.host, hint: "公开页面用这个主机名的信标。子域名一并计入。" },
-          { id: "settings-analytics-account", name: "cloudflareAccountId", label: "账号 ID", value: settings.accountId },
-          { id: "settings-analytics-site", name: "cloudflareSiteTag", label: "站点编号", value: settings.siteTag, hint: "Web Analytics 地址里的站点编号，不是信标 token。" },
-          { id: "settings-analytics-beacon", name: "cloudflareBeaconToken", label: "信标 token", value: settings.beaconToken },
+          { id: "settings-umami-url", name: "umamiUrl", label: "Umami 地址", value: settings.umamiUrl, hint: "自托管 Umami 的地址。公开页面从这里加载跟踪代码和记录器代码。" },
+          { id: "settings-umami-website", name: "umamiWebsiteId", label: "网站 ID", value: settings.umamiWebsiteId, hint: "Umami 网站设置里的 Website ID。跟踪代码和记录器代码共用这一项。" },
         ].map(({ id, name, label, value, hint }) => (
           <SettingCard key={name}>
             <Field>
@@ -478,24 +475,35 @@ export function SettingsForm({ settings }: {
         ))}
         <SettingCard>
           <Field>
-            <FieldLabel htmlFor="settings-analytics-aliases">其他域名</FieldLabel>
-            <Textarea id="settings-analytics-aliases" name="cloudflareAliases" defaultValue={settings.aliases} className="font-mono" autoComplete="off" />
-            <FieldDescription>每条是 主机名|站点编号|信标 token，多条用分号隔开。保存之后以这里的值为准。</FieldDescription>
+            <FieldLabel htmlFor="settings-umami-key">API 密钥</FieldLabel>
+            <Input id="settings-umami-key" name="umamiApiKey" type="password" autoComplete="new-password" placeholder={settings.umamiApiKeySet ? "留空则不修改" : ""} className="font-mono" />
+            <FieldDescription>
+              {settings.umamiApiKeySet ? `已保存 ${settings.umamiApiKeyHint}。在 Umami 的 API keys 里创建。` : "还没有 API 密钥。在 Umami 的 API keys 里创建。"}
+            </FieldDescription>
+            {settings.umamiApiKeySet ? (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" name="clearUmamiApiKey" value="on" />
+                清除 API 密钥
+              </label>
+            ) : null}
           </Field>
         </SettingCard>
         <SettingCard>
-          <Field>
-            <FieldLabel htmlFor="settings-analytics-token">只读令牌</FieldLabel>
-            <Input id="settings-analytics-token" name="cloudflareApiToken" type="password" autoComplete="new-password" placeholder={settings.apiTokenSet ? "留空则不修改" : ""} className="font-mono" />
-            <FieldDescription>
-              {settings.apiTokenSet ? `已保存 ${settings.apiTokenHint}。权限只需 Account Analytics Read。` : "还没有只读令牌。权限只需 Account Analytics Read。"}
-            </FieldDescription>
-            {settings.apiTokenSet ? (
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input type="checkbox" name="clearCloudflareApiToken" value="on" />
-                清除只读令牌
-              </label>
-            ) : null}
+          <Field orientation="horizontal">
+            <Switch id="settings-umami-tracker" name="umamiTrackerEnabled" value="on" defaultChecked={settings.umamiTrackerEnabled} />
+            <div className="flex min-w-0 flex-col gap-1">
+              <FieldLabel htmlFor="settings-umami-tracker">跟踪代码</FieldLabel>
+              <FieldDescription>开启后，公开页面加载 Umami 的 script.js。管理后台不加载。</FieldDescription>
+            </div>
+          </Field>
+        </SettingCard>
+        <SettingCard>
+          <Field orientation="horizontal">
+            <Switch id="settings-umami-recorder" name="umamiRecorderEnabled" value="on" defaultChecked={settings.umamiRecorderEnabled} />
+            <div className="flex min-w-0 flex-col gap-1">
+              <FieldLabel htmlFor="settings-umami-recorder">记录器代码</FieldLabel>
+              <FieldDescription>开启后，公开页面加载 Umami 的 recorder.js。需要同时开启跟踪代码。</FieldDescription>
+            </div>
           </Field>
         </SettingCard>
       </div>

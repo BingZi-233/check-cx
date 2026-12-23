@@ -111,7 +111,7 @@ export function TemplateHeaderActions() {
                   <input type="hidden" name="op" value="import-claude-templates" />
                   <div className="flex flex-col gap-1">
                     <h3 className="text-sm font-medium">导入 Claude 模板</h3>
-                    <p className="text-xs leading-relaxed text-muted-foreground">写入 Claude Code 的系统提示和工具。会生成 claude-opus-5、claude-opus-5-5、claude-sonnet-5-5，并挂到连接里已勾选的同名模型。名称里带 fable 的模型不写。</p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">写入 Claude Code 的系统提示和工具。会生成 claude-opus-5-5、claude-opus-5-6、claude-sonnet-5-5、claude-sonnet-5-6，并挂到连接里已勾选的同名模型。名称里带 fable 的模型不写。</p>
                   </div>
                   <div>
                     <SubmitButton variant="outline">导入 Claude 模板</SubmitButton>

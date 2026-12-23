@@ -16,9 +16,9 @@ export async function listCheckTargets(): Promise<ResolvedCheckTarget[]> {
   const rows = await getDb()
     .select({
       id: checkConfigs.id,
-      connectionName: checkConnections.name,
       type: checkConnections.type,
       endpoint: checkConnections.endpoint,
+      requestQuery: checkConnections.requestQuery,
       apiStyle: checkConnections.apiStyle,
       apiKey: checkConnections.apiKey,
       groupName: checkConnections.groupName,
@@ -53,10 +53,11 @@ export async function listCheckTargets(): Promise<ResolvedCheckTarget[]> {
     );
     targets.push({
       id: row.id,
-      name: monitoredModelName(row.connectionName, row.model),
+      name: monitoredModelName(row.subgroup?.trim() || row.groupName?.trim() || "", row.model),
       type: row.type,
       model: row.model,
       endpoint: row.endpoint,
+      requestQuery: row.requestQuery,
       apiStyle: row.apiStyle,
       apiKey: row.apiKey,
       groupName: row.groupName,
@@ -85,7 +86,7 @@ export async function listTemplateModelNames(): Promise<{ templateId: string; mo
 export async function listConnections() {
   const db = getDb();
   const [connections, models] = await Promise.all([
-    db.select().from(checkConnections).orderBy(asc(checkConnections.name), asc(checkConnections.id)),
+    db.select().from(checkConnections).orderBy(asc(checkConnections.groupName), asc(checkConnections.subgroup), asc(checkConnections.id)),
     db
       .select({
         id: checkConfigs.id,

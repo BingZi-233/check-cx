@@ -12,18 +12,25 @@ import {
   inferApiStyle,
   monitoredModelName,
   isApiStyleFor,
+  legacyRequestQuery,
   normalizeBaseURL,
+  normalizeRequestQuery,
+  withRequestQuery,
   parseFooterLinks,
   parsePublicHttpUrl,
   parseSiteDescription,
+  parseSiteMaintenanceMessage,
   parseSiteTitle,
+  siteMaintenanceMessage,
   parseThemeColor,
   pollIntervalLabel,
   presentPoint,
   readFooterLinks,
+  DEFAULT_SITE_MAINTENANCE_MESSAGE,
   SITE_DESCRIPTION_MAX,
   SITE_FOOTER_LINKS_MAX,
   SITE_IMAGE_MAX_BYTES,
+  SITE_MAINTENANCE_MESSAGE_MAX,
   SITE_TITLE_MAX,
   sniffSiteImage,
   statisticsFromTimeline,
@@ -151,10 +158,29 @@ test("empty paths get the default version and invalid URLs are rejected", () => 
     "https://generativelanguage.googleapis.com/v1beta/openai",
   );
   assert.equal(normalizeBaseURL("openai", "  https://api.openai.com/v1/  "), "https://api.openai.com/v1");
+  assert.equal(normalizeBaseURL("anthropic", "https://cf.api.fan/v1/messages?bate=true"), "https://cf.api.fan/v1");
+  assert.equal(normalizeBaseURL("anthropic", "https://api-dmit.cubence.com/v1?beta=true"), "https://api-dmit.cubence.com/v1");
+  assert.equal(
+    normalizeBaseURL("openai", "https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01&bate=true"),
+    "https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01",
+  );
   assert.throws(() => normalizeBaseURL("openai", "   "), /不能为空/);
   assert.throws(() => normalizeBaseURL("openai", "not a url"), /格式无效/);
   assert.throws(() => normalizeBaseURL("openai", "ftp://files.example/v1"), /http 或 https/);
   assert.throws(() => normalizeBaseURL("anthropic", "https://api.anthropic.com/v1", "chat"), /不匹配/);
+});
+
+test("request query stays off the base URL and can be appended for checks", () => {
+  assert.equal(legacyRequestQuery("https://cf.api.fan/v1/messages?bate=true"), "bate=true");
+  assert.equal(legacyRequestQuery("https://api-dmit.cubence.com/v1?beta=true&api-version=1"), "beta=true");
+  assert.equal(legacyRequestQuery("https://api.openai.com/v1"), null);
+  assert.equal(normalizeRequestQuery(" ?bate=true "), "bate=true");
+  assert.equal(normalizeRequestQuery(""), null);
+  assert.equal(withRequestQuery("https://cf.api.fan/v1", "bate=true"), "https://cf.api.fan/v1?bate=true");
+  assert.equal(
+    withRequestQuery("https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01", "bate=true"),
+    "https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01&bate=true",
+  );
 });
 
 test("connection names drop a shared model suffix and board rows join connection plus model", () => {
@@ -190,6 +216,11 @@ test("site text limits and http links", () => {
   assert.throws(() => parseSiteTitle("a".repeat(SITE_TITLE_MAX + 1)), /不能超过/);
   assert.equal(parseSiteDescription(""), "");
   assert.throws(() => parseSiteDescription("a".repeat(SITE_DESCRIPTION_MAX + 1)), /不能超过/);
+  assert.equal(parseSiteMaintenanceMessage("  今晚升级  "), "今晚升级");
+  assert.equal(parseSiteMaintenanceMessage(""), "");
+  assert.throws(() => parseSiteMaintenanceMessage("a".repeat(SITE_MAINTENANCE_MESSAGE_MAX + 1)), /不能超过/);
+  assert.equal(siteMaintenanceMessage(""), DEFAULT_SITE_MAINTENANCE_MESSAGE);
+  assert.equal(siteMaintenanceMessage("  今晚升级  "), "今晚升级");
   assert.equal(parsePublicHttpUrl("https://example.com/a?b=1", "链接"), "https://example.com/a?b=1");
   assert.equal(parsePublicHttpUrl("http://localhost:3000", "链接"), "http://localhost:3000/");
   assert.throws(() => parsePublicHttpUrl("javascript:alert(1)", "链接"), /http 或 https/);
