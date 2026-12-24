@@ -12,28 +12,17 @@ import {
   getDb,
 } from "@check-cx/db";
 import type { Actor } from "@check-cx/domain";
-
-function authAllowedHosts(): string[] {
-  const hosts = new Set(["localhost:*", "127.0.0.1:*", "192.168.*.*", "10.*.*.*"]);
-  const configured = process.env.BETTER_AUTH_URL;
-  if (configured) {
-    try {
-      hosts.add(new URL(configured).host);
-    } catch {
-      // 配错的 BETTER_AUTH_URL 仍走 fallback，启动时由后续请求暴露。
-    }
-  }
-  return [...hosts];
-}
+import { authAllowedHosts, authSecret } from "./config.ts";
 
 function createAuth() {
+  const secret = authSecret(process.env.BETTER_AUTH_SECRET, process.env.NODE_ENV);
   return betterAuth({
     baseURL: {
-      allowedHosts: authAllowedHosts(),
+      allowedHosts: authAllowedHosts(process.env.BETTER_AUTH_URL, process.env.NODE_ENV),
       protocol: process.env.BETTER_AUTH_URL?.startsWith("https://") ? "https" : "http",
       fallback: process.env.BETTER_AUTH_URL,
     },
-    secret: process.env.BETTER_AUTH_SECRET,
+    secret,
     database: drizzleAdapter(getDb(), {
       provider: "pg",
       schema: {

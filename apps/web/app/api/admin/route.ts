@@ -2,7 +2,7 @@ import { handleAdminAction } from "@check-cx/admin";
 import { resolveActor } from "@check-cx/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { requestOrigin } from "@/lib/request-origin";
+import { isSameOriginRequest, requestOrigin } from "@/lib/request-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +26,7 @@ function redirectTo(request: Request, key: "saved" | "error", value: string) {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) return new Response("请求来源无效", { status: 403 });
   const actor = await resolveActor(new Headers(await headers()));
   if (!actor) return NextResponse.redirect(new URL("/admin/login", requestOrigin(request)), 303);
   const form = await request.formData();

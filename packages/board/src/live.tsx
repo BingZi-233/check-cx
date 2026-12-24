@@ -19,8 +19,13 @@ export function LiveRefresh({ children }: { children?: ReactNode }) {
     const markClosed = () => setConnected(false);
     source.addEventListener("open", markOpen);
     source.addEventListener("error", markClosed);
-    source.onmessage = () => router.refresh();
+    let refresh: ReturnType<typeof setTimeout> | undefined;
+    source.onmessage = () => {
+      clearTimeout(refresh);
+      refresh = setTimeout(() => router.refresh(), Math.random() * 1500);
+    };
     return () => {
+      clearTimeout(refresh);
       source.removeEventListener("open", markOpen);
       source.removeEventListener("error", markClosed);
       source.close();

@@ -1,32 +1,25 @@
 import { readRevision } from "@check-cx/db";
+import { createLiveFeed } from "@/lib/live-feed";
 import { readSite } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const site = await readSite();
-  if (site.maintenanceEnabled) {
-    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "300" } });
-  }
-  let last = await readRevision();
-  let timer: ReturnType<typeof setInterval> | undefined;
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    start(controller) {
-      timer = setInterval(() => {
-        void readRevision()
-          .then((next) => {
-            if (next === last) return;
-            last = next;
-            controller.enqueue(encoder.encode(`data: ${next}\n\n`));
-          })
-          .catch(() => undefined);
-      }, 3000);
-    },
-    cancel() {
-      if (timer) clearInterval(timer);
-    },
+const feed = createLiveFeed(readRevision);
+let readingSite: ReturnType<typeof readSite> | undefined;
+
+function unavailable(retryAfter: string) {
+  return new Response(null, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": retryAfter } });
+}
+
+export async function GET(request: Request) {
+  if (feed.full) return unavailable("10");
+  readingSite ??= readSite().finally(() => {
+    readingSite = undefined;
   });
+  const site = await readingSite;
+  if (site.maintenanceEnabled) return unavailable("300");
+  const stream = feed.subscribe(request.signal);
+  if (!stream) return unavailable("10");
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",

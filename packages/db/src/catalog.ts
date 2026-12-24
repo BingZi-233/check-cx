@@ -83,6 +83,11 @@ export async function listTemplateModelNames(): Promise<{ templateId: string; mo
   return rows.flatMap((row) => (row.templateId ? [{ templateId: row.templateId, model: row.model }] : []));
 }
 
+export async function findConnectionById(id: string) {
+  const rows = await getDb().select().from(checkConnections).where(eq(checkConnections.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
 export async function listConnections() {
   const db = getDb();
   const [connections, models] = await Promise.all([

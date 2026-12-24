@@ -4,6 +4,7 @@ import * as schema from "./schema.ts";
 
 type Sql = ReturnType<typeof postgres>;
 type Database = ReturnType<typeof drizzle<typeof schema>>;
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const globalStore = globalThis as { __checkCxSql?: Sql; __checkCxDb?: Database };
 

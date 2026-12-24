@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import type { OfficialHealthStatus, OfficialStatus } from "@check-cx/domain";
+import { parsePublicHttpUrl, type OfficialHealthStatus, type OfficialStatus } from "@check-cx/domain";
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Markdown from "react-markdown";
@@ -252,16 +252,14 @@ function Tags({ tags }: { tags: string }) {
   );
 }
 
-function siteHost(url: string): string {
+function ExternalSite({ url: raw, withHost = false }: { url?: string | null; withHost?: boolean }) {
+  if (!raw) return null;
+  let url: string;
   try {
-    return new URL(url).host.replace(/^www\./, "");
+    url = parsePublicHttpUrl(raw, "分组网站");
   } catch {
-    return url;
+    return null;
   }
-}
-
-function ExternalSite({ url, withHost = false }: { url?: string | null; withHost?: boolean }) {
-  if (!url) return null;
   if (withHost) {
     return (
       <a
@@ -270,7 +268,7 @@ function ExternalSite({ url, withHost = false }: { url?: string | null; withHost
         rel="noreferrer"
         className="inline-flex items-center gap-1 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        {siteHost(url)}
+        {new URL(url).host.replace(/^www\./, "")}
         <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={2} />
       </a>
     );

@@ -7,6 +7,7 @@ import {
   type ApiStyle,
   type ProviderType,
 } from "@check-cx/domain";
+import { providerFetch } from "./provider-fetch.ts";
 import { sanitize } from "./sanitize.ts";
 
 const PAGE_LIMIT = 20;
@@ -100,7 +101,7 @@ function authHeaders(kind: "bearer" | "anthropic" | "google", apiKey: string, ex
 async function requestJson(url: string, headers: Headers, apiKey: string): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await providerFetch(url, {
       headers,
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),

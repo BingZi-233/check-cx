@@ -16,6 +16,7 @@
     "@ai-sdk/openai-compatible": "^3.0.41",
     "@check-cx/domain": "workspace:*",
     "ai": "^7.0.87",
-    "p-limit": "^7.3.0"
+    "p-limit": "^7.3.0",
+    "undici": "^7.28.0"
   }
 }

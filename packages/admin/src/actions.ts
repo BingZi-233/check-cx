@@ -230,10 +230,11 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
     return;
   }
   if (op === "save-group") {
+    const websiteUrl = text(form, "websiteUrl");
     await upsertGroup({
       id: text(form, "id") || undefined,
       groupName: text(form, "groupName"),
-      websiteUrl: text(form, "websiteUrl") || null,
+      websiteUrl: websiteUrl ? parsePublicHttpUrl(websiteUrl, "分组网站") : null,
       tags: text(form, "tags"),
     });
     return;

@@ -1,6 +1,8 @@
-import { getDb, getSql } from "./client.ts";
+import { getDb, getSql, type Transaction } from "./client.ts";
 import { ensureMonthPartition } from "./partitions.ts";
+import { bumpRevision } from "./revision.ts";
 import { checkChallenges, checkHistory } from "./schema.ts";
+import { saveRoundSnapshots, type RoundSnapshot } from "./snapshots.ts";
 
 export interface HistoryInsert {
   configId: string;
@@ -31,16 +33,32 @@ async function ensureFor(table: "check_history" | "check_challenges", dates: Dat
   }
 }
 
-export async function insertHistory(rows: HistoryInsert[]): Promise<void> {
+export async function insertHistory(rows: HistoryInsert[], tx?: Transaction): Promise<void> {
   if (rows.length === 0) return;
-  await ensureFor("check_history", rows.map((row) => row.checkedAt));
-  await getDb().insert(checkHistory).values(rows);
+  if (!tx) await ensureFor("check_history", rows.map((row) => row.checkedAt));
+  await (tx ?? getDb()).insert(checkHistory).values(rows);
 }
 
-export async function insertChallenges(rows: ChallengeInsert[]): Promise<void> {
+export async function insertChallenges(rows: ChallengeInsert[], tx?: Transaction): Promise<void> {
   if (rows.length === 0) return;
-  await ensureFor("check_challenges", rows.map((row) => row.checkedAt));
-  await getDb().insert(checkChallenges).values(rows);
+  if (!tx) await ensureFor("check_challenges", rows.map((row) => row.checkedAt));
+  await (tx ?? getDb()).insert(checkChallenges).values(rows);
+}
+
+export async function saveRoundResults({ history, challenges, snapshots }: {
+  history: HistoryInsert[];
+  challenges: ChallengeInsert[];
+  snapshots: RoundSnapshot[];
+}): Promise<void> {
+  // 按实际检查时间提前建分区，避免在写入事务中通过其他连接执行 DDL。
+  await ensureFor("check_history", history.map((row) => row.checkedAt));
+  await ensureFor("check_challenges", challenges.map((row) => row.checkedAt));
+  await getDb().transaction(async (tx) => {
+    await insertHistory(history, tx);
+    await insertChallenges(challenges, tx);
+    await saveRoundSnapshots(snapshots, tx);
+    await bumpRevision(tx);
+  });
 }
 
 export interface AvailabilityCount {

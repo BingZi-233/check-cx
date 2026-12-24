@@ -554,6 +554,19 @@ export async function deleteNotification(id: string): Promise<void> {
   await bumpRevision();
 }
 
+async function guardLastAdmin(tx: Pick<ReturnType<typeof getDb>, "select">, id: string) {
+  // 按固定顺序锁住所有启用管理员，避免并发删除或停用时互相把对方算作剩余管理员。
+  const active = await tx
+    .select({ isTarget: eq(adminUsers.id, id) })
+    .from(adminUsers)
+    .where(and(eq(adminUsers.role, "admin"), eq(adminUsers.isActive, true)))
+    .orderBy(adminUsers.id)
+    .for("update");
+  if (active.length === 1 && active[0].isTarget) {
+    throw new Error("不能删除或停用最后一名启用的管理员");
+  }
+}
+
 export async function upsertAdminUser(input: {
   id?: string;
   email: string;
@@ -567,7 +580,11 @@ export async function upsertAdminUser(input: {
   const groupName = input.groupName?.trim() || null;
   const values = { email, role: input.role, groupName, isActive: input.isActive, updatedAt: now };
   if (input.id) {
-    await getDb().update(adminUsers).set(values).where(eq(adminUsers.id, input.id));
+    const id = input.id;
+    await getDb().transaction(async (tx) => {
+      if (!input.isActive) await guardLastAdmin(tx, id);
+      await tx.update(adminUsers).set(values).where(eq(adminUsers.id, id));
+    });
   } else {
     await getDb().insert(adminUsers).values({ ...values, invitedAt: now, createdAt: now });
   }
@@ -575,6 +592,9 @@ export async function upsertAdminUser(input: {
 }
 
 export async function deleteAdminUser(id: string): Promise<void> {
-  await getDb().delete(adminUsers).where(and(eq(adminUsers.id, id)));
+  await getDb().transaction(async (tx) => {
+    await guardLastAdmin(tx, id);
+    await tx.delete(adminUsers).where(eq(adminUsers.id, id));
+  });
   await bumpRevision();
 }

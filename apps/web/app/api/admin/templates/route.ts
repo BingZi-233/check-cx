@@ -2,11 +2,12 @@ import { exportTemplateBundle } from "@check-cx/admin";
 import { resolveActor } from "@check-cx/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { requestOrigin } from "@/lib/request-origin";
+import { isSameOriginRequest, requestOrigin } from "@/lib/request-origin";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if (!isSameOriginRequest(request)) return new Response("请求来源无效", { status: 403 });
   const origin = requestOrigin(request);
   const actor = await resolveActor(new Headers(await headers()));
   if (!actor) return NextResponse.redirect(new URL("/admin/login", origin));

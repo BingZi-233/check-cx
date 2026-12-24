@@ -12,6 +12,7 @@ import {
   inferApiStyle,
   monitoredModelName,
   isApiStyleFor,
+  isPrivateAddress,
   legacyRequestQuery,
   normalizeBaseURL,
   normalizeRequestQuery,
@@ -296,4 +297,36 @@ test("uploaded images are checked by magic bytes, not just the declared type", (
   assert.throws(() => acceptSiteImage(Uint8Array.from([1, 2, 3, 4]), "image/png"), /只支持/);
   assert.throws(() => acceptSiteImage(new Uint8Array(), "image/png"), /空的/);
   assert.throws(() => acceptSiteImage(new Uint8Array(SITE_IMAGE_MAX_BYTES + 1), "image/png"), /1MB/);
+});
+
+test("private addresses include special IPv4 ranges and their IPv6 representations", () => {
+  for (const ip of [
+    "0.255.255.255", "10.255.255.255", "127.0.0.1", "100.64.0.0", "100.127.255.255",
+    "168.63.129.16", "169.254.169.254", "172.16.0.0", "172.31.255.255", "192.168.0.1",
+    "192.0.0.1", "192.0.2.1", "198.51.100.1", "203.0.113.1",
+    "224.0.0.0", "239.255.255.255", "240.0.0.0", "255.255.255.255",
+    "::", "0:0:0:0:0:0:0:1", "fc00::", "FDFF::1", "fe80::1%eth0", "febf::1", "ff02::1",
+    "::ffff:127.0.0.1", "0:0:0:0:0:FFFF:AC1F:FFFF", "[::ffff:a9fe:a9fe]", "::192.168.0.1",
+    "64:ff9b::a00:1", "2001:db8::1",
+  ]) assert.equal(isPrivateAddress(ip), true, ip);
+
+  for (const ip of [
+    "1.1.1.1", "100.63.255.255", "100.128.0.0", "172.15.255.255", "172.32.0.0", "192.0.0.9",
+    "192.167.255.255", "192.169.0.0", "198.17.255.255", "198.18.0.0", "198.19.255.255", "198.20.0.0", "223.255.255.255",
+    "2606:4700:4700::1111", "2001:4860:4860::8888", "::ffff:8.8.8.8", "::FFFF:ac20:0", "64:ff9b::808:808",
+  ]) assert.equal(isPrivateAddress(ip), false, ip);
+});
+
+test("provider URLs reject local, private, link-local and metadata hosts", () => {
+  for (const host of [
+    "localhost:3000", "api.LocalHost.", "metadata.google.internal.", "metadata", "host.docker.internal",
+    "0.0.0.0", "127.0.0.2", "127.1", "2130706433", "10.1.2.3", "172.16.0.1", "172.31.255.255",
+    "192.168.10.10", "169.254.169.254", "100.100.100.200", "[::]", "[::1]", "[0:0:0:0:0:0:0:1]",
+    "[fc00::1]", "[fdff::1]", "[fe80::1]", "[febf::1]", "[::ffff:127.0.0.1]", "[::ffff:a00:1]",
+  ]) {
+    assert.throws(() => normalizeBaseURL("openai", `http://${host}/v1`), /内网/, host);
+  }
+  for (const host of ["api.example.com", "172.15.1.1", "172.32.1.1", "8.8.8.8", "[2606:4700:4700::1111]"]) {
+    assert.equal(normalizeBaseURL("openai", `https://${host}`), `https://${host}/v1`);
+  }
 });

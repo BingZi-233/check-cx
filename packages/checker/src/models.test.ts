@@ -7,10 +7,10 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 test("openai lists unique sorted ids and keeps the base query", async (t) => {
-  let seen: { url: string; authorization: string | null } | null = null;
+  const seen: { url: string; authorization: string | null }[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
-    seen = { url: String(input), authorization: headers.get("authorization") };
+    seen.push({ url: String(input), authorization: headers.get("authorization") });
     return jsonResponse({ data: [{ id: "b" }, { id: "a" }, { id: "a" }, { id: 1 }, {}] });
   });
   const models = await listProviderModels({
@@ -21,11 +21,11 @@ test("openai lists unique sorted ids and keeps the base query", async (t) => {
   });
   assert.deepEqual(models, ["a", "b"]);
   assert.equal(
-    seen?.url,
+    seen[0].url,
     "https://example.openai.azure.com/openai/deployments/gpt-4o/models?api-version=2024-08-01",
   );
-  assert.equal(seen?.authorization, "Bearer sk-test-secret");
-  assert.equal(seen?.url.includes("sk-test-secret"), false);
+  assert.equal(seen[0].authorization, "Bearer sk-test-secret");
+  assert.equal(seen[0].url.includes("sk-test-secret"), false);
 });
 
 test("model listing appends the connection request query", async (t) => {
@@ -104,7 +104,7 @@ test("provider errors do not include the api key", async (t) => {
     () =>
       listProviderModels({
         type: "openai",
-        apiStyle: "responses",
+        apiStyle: "openai-responses",
         baseURL: "https://api.openai.com/v1",
         apiKey: "super-secret-key-value",
       }),

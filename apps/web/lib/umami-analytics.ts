@@ -103,16 +103,20 @@ function missingSettings(settings: RuntimeSettings): string[] {
 
 async function umamiGet(settings: RuntimeSettings, path: string): Promise<unknown> {
   if (!umamiConfigured(settings)) throw new Error("还没有接上 Umami");
+  const signal = AbortSignal.timeout(10_000);
   let response: Response;
+  let payload: unknown;
   try {
     response = await fetch(`${settings.url}/api/websites/${settings.websiteId}${path}`, {
       headers: { authorization: `Bearer ${settings.apiKey}` },
       cache: "no-store",
+      signal,
     });
+    payload = await response.json().catch(() => null);
+    signal.throwIfAborted();
   } catch {
     throw new Error("无法连接 Umami");
   }
-  const payload = await response.json().catch(() => null) as unknown;
   const message = readUmamiError(payload);
   if (!response.ok) throw new Error(message || `Umami 返回 ${response.status}`);
   if (message) throw new Error(message);

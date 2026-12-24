@@ -8,6 +8,7 @@ import {
   DEGRADED_THRESHOLD_MS,
   HEALTH_CHECK_TIMEOUT_MS,
   canonicalApiStyle,
+  parseProviderURL,
   withRequestQuery,
   type HealthStatus,
   type ResolvedCheckTarget,
@@ -15,8 +16,9 @@ import {
 import { generateChallenge, validateResponse } from "./challenge.ts";
 import { requestBody } from "./codex-body.ts";
 import { measureEndpointPing } from "./ping.ts";
+import { providerFetch } from "./provider-fetch.ts";
 import { parseReasoningSuffix, type ReasoningEffort } from "./reasoning.ts";
-import { sanitize } from "./sanitize.ts";
+import { redactSecret, sanitize } from "./sanitize.ts";
 
 const EXCLUDED_METADATA_KEYS = new Set(["model", "prompt", "messages", "abortSignal"]);
 // 未知模型不在 SDK 目录里时，省略此项会打兼容模式警告，并被收成 4096。
@@ -81,19 +83,16 @@ function customFetch(endpoint: string, metadata: Record<string, unknown> | null,
     const merged = new Headers(init?.headers);
     for (const [key, value] of Object.entries(headers)) merged.set(key, value);
     const nextInput = input instanceof Request ? new Request(requestUrl, input) : requestUrl;
-    if (init?.method?.toUpperCase() !== "POST" || typeof init.body !== "string") {
-      return fetch(nextInput, { ...init, headers: merged });
+    const options: RequestInit = { ...init, headers: merged, redirect: "error" };
+    if (init?.method?.toUpperCase() === "POST" && typeof init.body === "string") {
+      try {
+        const body = JSON.parse(init.body) as Record<string, unknown>;
+        options.body = JSON.stringify(requestBody(body, metadata, requestUrl.pathname));
+      } catch {
+        // 非 JSON 请求保留原始 body。
+      }
     }
-    try {
-      const body = JSON.parse(init.body) as Record<string, unknown>;
-      return fetch(nextInput, {
-        ...init,
-        headers: merged,
-        body: JSON.stringify(requestBody(body, metadata, requestUrl.pathname)),
-      });
-    } catch {
-      return fetch(nextInput, { ...init, headers: merged });
-    }
+    return providerFetch(nextInput, options);
   };
 }
 
@@ -160,7 +159,7 @@ function outcome(
     latencyMs,
     pingLatencyMs,
     checkedAt,
-    message: sanitize(message),
+    message: sanitize(message, target.apiKey),
     challenge,
   };
 }
@@ -168,9 +167,17 @@ function outcome(
 async function checkOnce(target: ResolvedCheckTarget): Promise<CheckOutcome> {
   const startedAt = Date.now();
   const checkedAt = new Date(startedAt).toISOString();
-  const pingPromise = measureEndpointPing(target.endpoint);
-  const challenge = generateChallenge();
+  let pingPromise: Promise<number | null> | null = null;
   try {
+    // 旧连接也要在发起 ping 和模型请求之前校验。
+    parseProviderURL(target.endpoint);
+    // ping 与模型请求并行，立即接住地址校验异常，避免等待流结束期间出现未处理的拒绝。
+    let pingError: unknown;
+    pingPromise = measureEndpointPing(target.endpoint).catch((error: unknown) => {
+      pingError = error;
+      return null;
+    });
+    const challenge = generateChallenge();
     const created = createModel(target);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), HEALTH_CHECK_TIMEOUT_MS);
@@ -199,6 +206,7 @@ async function checkOnce(target: ResolvedCheckTarget): Promise<CheckOutcome> {
       clearTimeout(timeout);
     }
     const pingLatencyMs = await pingPromise;
+    if (pingError) throw pingError;
     const latencyMs = firstTokenAt === null ? Date.now() - startedAt : firstTokenAt - startedAt;
     if (streamError) {
       return outcome(target, "error", latencyMs, pingLatencyMs, checkedAt, errorMessage(streamError), null);
@@ -208,7 +216,7 @@ async function checkOnce(target: ResolvedCheckTarget): Promise<CheckOutcome> {
     }
     const stripped = stripThink(text);
     const response = stripped.content || stripped.think || reasoning;
-    const validation = validateResponse(response, challenge.expectedAnswer);
+    const validation = validateResponse(redactSecret(response, target.apiKey), challenge.expectedAnswer);
     const challengeResult = {
       category: challenge.category,
       expectedAnswer: challenge.expectedAnswer,

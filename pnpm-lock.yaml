@@ -183,6 +183,9 @@ importers:
       p-limit:
         specifier: ^7.3.0
         version: 7.3.0
+      undici:
+        specifier: ^7.28.0
+        version: 7.30.5
 
   packages/db:
     dependencies:

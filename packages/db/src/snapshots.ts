@@ -8,7 +8,7 @@ import {
   type ProviderStatistics,
   type TimelinePoint,
 } from "@check-cx/domain";
-import { getDb } from "./client.ts";
+import { getDb, type Transaction } from "./client.ts";
 import { checkConfigs, checkConnections, checkModels, checkSnapshots } from "./schema.ts";
 
 export interface SnapshotRow {
@@ -85,33 +85,22 @@ export async function readTimelines(configIds: string[]): Promise<Map<string, Ti
   return new Map(rows.map((row) => [row.configId, row.timeline ?? []]));
 }
 
-export async function saveRoundSnapshots(
-  updates: Array<{
-    configId: string;
-    name: string;
-    type: string;
-    model: string;
-    groupName: string | null;
-    subgroup: string | null;
-    endpoint: string;
-    latest: TimelinePoint;
-    timeline: TimelinePoint[];
-    statistics: ProviderStatistics;
-  }>,
-): Promise<void> {
-  const db = getDb();
-  await db.transaction(async (tx) => {
-    for (const update of updates) {
-      const { configId, groupName, subgroup, name, type, model, endpoint, latest, timeline, statistics } = update;
-      const result = { name, type, model, endpoint, latest, timeline, statistics, updatedAt: new Date() };
-      await tx.insert(checkSnapshots).values({
-        configId, groupName, subgroup, ...result,
-        enabled: true,
-        isMaintenance: false,
-        availability: emptyAvailability(),
-      }).onConflictDoUpdate({ target: checkSnapshots.configId, set: result });
-    }
-  });
+export type RoundSnapshot = Pick<SnapshotRow,
+  "configId" | "name" | "type" | "model" | "groupName" | "subgroup" | "endpoint" | "timeline" | "statistics"
+> & { latest: TimelinePoint };
+
+export async function saveRoundSnapshots(updates: RoundSnapshot[], tx?: Transaction): Promise<void> {
+  if (!tx) return getDb().transaction((transaction) => saveRoundSnapshots(updates, transaction));
+  for (const update of updates) {
+    const { configId, groupName, subgroup, name, type, model, endpoint, latest, timeline, statistics } = update;
+    const result = { name, type, model, endpoint, latest, timeline, statistics, updatedAt: new Date() };
+    await tx.insert(checkSnapshots).values({
+      configId, groupName, subgroup, ...result,
+      enabled: true,
+      isMaintenance: false,
+      availability: emptyAvailability(),
+    }).onConflictDoUpdate({ target: checkSnapshots.configId, set: result });
+  }
 }
 
 export async function saveAggregateMetrics(

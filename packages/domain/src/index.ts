@@ -311,9 +311,54 @@ function versionPath(type: ProviderType, apiStyle: ApiStyle): string {
   return "/v1";
 }
 
-export function normalizeBaseURL(type: ProviderType, input: string, apiStyle: ApiStyle = defaultApiStyle(type)): string {
-  if (!isProviderType(type)) throw new Error("提供商类型无效");
-  if (!isApiStyleFor(type, apiStyle)) throw new Error("接口与提供商类型不匹配");
+function privateIPv4(a: number, b: number, c: number, d: number): boolean {
+  return a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 168 && b === 63 && c === 129 && d === 16) || // Azure 平台虚拟地址
+    (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 192 && b === 0 && ((c === 0 && d !== 9 && d !== 10) || c === 2)) ||
+    (a === 192 && b === 88 && c === 99) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113);
+}
+
+// domain 也用于浏览器。用 URL 统一 IPv6 的大小写、零压缩和点分十进制尾部。
+export function isPrivateAddress(address: string): boolean {
+  if (!address.includes(":")) {
+    if (!/^\d+\.\d+\.\d+\.\d+$/.test(address)) return false;
+    const [a, b, c, d] = address.split(".").map(Number);
+    return privateIPv4(a, b, c, d);
+  }
+
+  const raw = address.replace(/^\[|\]$/g, "").split("%")[0];
+  let ip: string;
+  try {
+    ip = new URL(`http://[${raw}]`).hostname.slice(1, -1);
+  } catch {
+    return true;
+  }
+  // IPv4 兼容、映射和 NAT64 地址也必须检查内嵌的 IPv4。
+  const embedded = /^(?:::|::ffff:|64:ff9b::)([a-f0-9]+):([a-f0-9]+)$/.exec(ip);
+  if (embedded) {
+    const high = Number.parseInt(embedded[1], 16);
+    const low = Number.parseInt(embedded[2], 16);
+    return privateIPv4(high >> 8, high & 255, low >> 8, low & 255);
+  }
+  const first = Number.parseInt(ip.split(":")[0], 16);
+  return ip.startsWith("::") || ip.startsWith("64:ff9b:") || ip.startsWith("100::") ||
+    ip.startsWith("2001:db8:") || ip.startsWith("2001:2:") ||
+    (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 ||
+    (first & 0xffc0) === 0xfec0 || (first & 0xff00) === 0xff00;
+}
+
+function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.+$/, "");
+  return isPrivateAddress(host) || /(^|\.)(localhost|local|internal)$/.test(host) ||
+    host === "metadata" || host === "metadata.google";
+}
+
+export function parseProviderURL(input: string): URL {
   const trimmed = input.trim();
   if (!trimmed) throw new Error("Base URL 不能为空");
   let url: URL;
@@ -325,6 +370,14 @@ export function normalizeBaseURL(type: ProviderType, input: string, apiStyle: Ap
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Base URL 必须使用 http 或 https");
   }
+  if (isPrivateHost(url.hostname)) throw new Error("Base URL 不能使用本机、内网、链路本地或云元数据地址");
+  return url;
+}
+
+export function normalizeBaseURL(type: ProviderType, input: string, apiStyle: ApiStyle = defaultApiStyle(type)): string {
+  if (!isProviderType(type)) throw new Error("提供商类型无效");
+  if (!isApiStyleFor(type, apiStyle)) throw new Error("接口与提供商类型不匹配");
+  const url = parseProviderURL(input);
   let path = url.pathname.replace(/\/+$/, "");
   path = path.replace(LEGACY_ENDPOINT_SUFFIX, "").replace(/\/+$/, "");
   if (path === "") path = versionPath(type, apiStyle);

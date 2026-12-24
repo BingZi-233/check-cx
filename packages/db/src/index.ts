@@ -8,6 +8,7 @@ export { bumpRevision, readRevision } from "./revision.ts";
 export {
   bindAdminAuth,
   findAdminByEmail,
+  findConnectionById,
   listActiveNotifications,
   listAdminUsers,
   listCheckTargets,
@@ -18,7 +19,7 @@ export {
   listTemplateModelNames,
   listTemplates,
 } from "./catalog.ts";
-export { insertChallenges, insertHistory, loadAvailabilityCounts } from "./history.ts";
+export { insertChallenges, insertHistory, loadAvailabilityCounts, saveRoundResults } from "./history.ts";
 export type { AvailabilityCount, ChallengeInsert, HistoryInsert } from "./history.ts";
 export {
   availabilityFromCounts,

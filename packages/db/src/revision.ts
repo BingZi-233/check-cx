@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "./client.ts";
+import { getDb, type Transaction } from "./client.ts";
 import { dataRevision } from "./schema.ts";
 
 export async function readRevision(): Promise<string> {
@@ -7,8 +7,8 @@ export async function readRevision(): Promise<string> {
   return rows[0]?.bumpedAt.toISOString() ?? new Date(0).toISOString();
 }
 
-export async function bumpRevision(): Promise<void> {
-  await getDb()
+export async function bumpRevision(tx?: Transaction): Promise<void> {
+  await (tx ?? getDb())
     .insert(dataRevision)
     .values({ id: 1, bumpedAt: new Date() })
     .onConflictDoUpdate({ target: dataRevision.id, set: { bumpedAt: new Date() } });
