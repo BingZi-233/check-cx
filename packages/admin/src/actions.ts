@@ -1,12 +1,15 @@
 import {
   batchDeleteConnections, batchSetConnectionsEnabled, batchUpdateConnections, deleteAdminUser, deleteConnection, deleteGroup, deleteNotification, deleteTemplate,
-  importCatalogTemplates, importTemplateBundle, listConnections, listTemplateModelNames, listTemplates, getRuntimeSettings, saveRuntimeSettings, saveSiteSettings,
+  getSiteSettings, importCatalogTemplates, importConnectionBundle, importGroupBundle, importNotificationBundle, importSettingsBundle, importSiteBundle,
+  importTemplateBundle, importUserBundle, listAdminUsers, listConnections, listGroups, listNotifications, listTemplateModelNames, listTemplates,
+  getRuntimeSettings, readSiteAsset, saveRuntimeSettings, saveSiteSettings,
   upsertAdminUser, upsertConnection, upsertGroup, upsertNotification, upsertTemplate, type SiteAssetWrite,
 } from "@check-cx/db";
 import {
-  acceptSiteImage, canManageGroup, isApiStyleFor, isProviderType, parseFooterLinks, parsePublicHttpUrl, parseSiteDescription, parseSiteFooterText,
-  parseSiteMaintenanceMessage, parseSiteTitle, parseThemeColor, templateBundle, claudeProbeTemplates, templatesFromBundle, templatesFromCatalog,
-  SITE_IMAGE_MAX_BYTES, type Actor, type ProviderType,
+  acceptSiteImage, canManageGroup, connectionBundle, encodeBase64, groupBundle, isApiStyleFor, isImportModule, isProviderType, moduleBundleFilename,
+  notificationBundle, parseFooterLinks, parseImportBundle, parsePublicHttpUrl, parseSiteDescription, parseSiteFooterText,
+  parseSiteMaintenanceMessage, parseSiteTitle, parseThemeColor, settingsBundle, siteBundle, templateBundle, userBundle,
+  claudeProbeTemplates, templatesFromBundle, templatesFromCatalog, SITE_IMAGE_MAX_BYTES, type Actor, type ConnectionBundleItem, type ImportModule, type ProviderType, type SiteBundleAsset,
 } from "@check-cx/domain";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function text(form: FormData, key: string): string { return String(form.get(key) ?? "").trim(); }
@@ -38,6 +41,63 @@ export async function exportTemplateBundle(): Promise<{ filename: string; body: 
   })));
   return { filename: `check-cx-templates-${new Date().toISOString().slice(0, 10)}.json`, body: `${JSON.stringify(bundle, null, 2)}\n` };
 }
+async function siteAssetBundle(kind: "logo" | "favicon", url: string | null, hasData: boolean): Promise<SiteBundleAsset | null> {
+  if (hasData) {
+    const asset = await readSiteAsset(kind);
+    if (!asset) return null;
+    return { mime: asset.mime, dataBase64: encodeBase64(asset.data) };
+  }
+  return url ? { url } : null;
+}
+export async function exportModuleBundle(module: ImportModule): Promise<{ filename: string; body: string }> {
+  const filename = moduleBundleFilename(module);
+  if (module === "connections") {
+    const [connections, templates] = await Promise.all([listConnections(), listTemplates()]);
+    const templateName = new Map(templates.map((row) => [row.id, row.name]));
+    const bundle = connectionBundle(connections.map((row) => ({
+      id: row.id, type: row.type as ProviderType, apiStyle: row.apiStyle as ConnectionBundleItem["apiStyle"], endpoint: row.endpoint, requestQuery: row.requestQuery, apiKey: row.apiKey,
+      enabled: row.enabled, isMaintenance: row.isMaintenance, groupName: row.groupName, subgroup: row.subgroup,
+      models: row.models.map((model) => ({ name: model.model, enabled: model.enabled, ...(model.templateId ? { templateId: model.templateId, templateName: templateName.get(model.templateId) } : {}) })),
+    })));
+    return { filename, body: `${JSON.stringify(bundle, null, 2)}\n` };
+  }
+  if (module === "groups") {
+    const groups = await listGroups();
+    return { filename, body: `${JSON.stringify(groupBundle(groups.map((row) => ({ id: row.id, groupName: row.groupName, websiteUrl: row.websiteUrl, tags: row.tags }))), null, 2)}\n` };
+  }
+  if (module === "notifications") {
+    const notifications = await listNotifications();
+    return { filename, body: `${JSON.stringify(notificationBundle(notifications.map((row) => ({ id: row.id, message: row.message, isActive: row.isActive, level: row.level as "info" | "warning" | "error" }))), null, 2)}\n` };
+  }
+  if (module === "users") {
+    const users = await listAdminUsers();
+    return { filename, body: `${JSON.stringify(userBundle(users.map((row) => ({ id: row.id, email: row.email, isActive: row.isActive }))), null, 2)}\n` };
+  }
+  if (module === "site") {
+    const site = await getSiteSettings();
+    const bundle = siteBundle({
+      title: site.title, description: site.description, footerText: site.footerText, footerLinks: site.footerLinks, themeColor: site.themeColor,
+      maintenanceEnabled: site.maintenanceEnabled, maintenanceMessage: site.maintenanceMessage,
+      logo: await siteAssetBundle("logo", site.logoUrl, site.hasLogo), favicon: await siteAssetBundle("favicon", site.faviconUrl, site.hasFavicon),
+    });
+    return { filename, body: `${JSON.stringify(bundle, null, 2)}\n` };
+  }
+  const settings = await getRuntimeSettings();
+  return { filename, body: `${JSON.stringify(settingsBundle({
+    pollIntervalSeconds: settings.pollIntervalSeconds, concurrency: settings.concurrency, retentionDays: settings.retentionDays,
+    officialStatusIntervalSeconds: settings.officialStatusIntervalSeconds, umamiUrl: settings.url, umamiWebsiteId: settings.websiteId,
+    umamiApiKey: settings.apiKey, umamiTrackerEnabled: settings.trackerEnabled, umamiRecorderEnabled: settings.recorderEnabled,
+  }), null, 2)}\n` };
+}
+async function importModuleBundle(module: ImportModule, payload: unknown): Promise<void> {
+  const parsed = parseImportBundle(payload, module);
+  if (parsed.module === "connections") return importConnectionBundle(parsed.connections);
+  if (parsed.module === "groups") return importGroupBundle(parsed.groups);
+  if (parsed.module === "notifications") return importNotificationBundle(parsed.notifications);
+  if (parsed.module === "users") return importUserBundle(parsed.users);
+  if (parsed.module === "site") return importSiteBundle(parsed.site);
+  return importSettingsBundle(parsed.settings);
+}
 async function readJsonFile(form: FormData, maxBytes: number, invalid: string): Promise<unknown> {
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) throw new Error("请选择 JSON 文件");
@@ -54,6 +114,12 @@ export async function handleAdminAction(actor: Actor, form: FormData): Promise<v
   if (op === "import-claude-templates") { await importCatalogTemplates(claudeProbeTemplates()); return; }
   if (op === "import-templates") { await importCatalogTemplates(templatesFromCatalog(await readJsonFile(form, 2_000_000, "模型目录格式无效"))); return; }
   if (op === "import-template-bundle") { await importTemplateBundle(templatesFromBundle(await readJsonFile(form, 8_000_000, "模板包格式无效"))); return; }
+  if (op === "import-module") {
+    const module = text(form, "module");
+    if (!isImportModule(module)) throw new Error("不能导入这个模块");
+    await importModuleBundle(module, await readJsonFile(form, 8_000_000, "模块包格式无效"));
+    return;
+  }
   if (op === "delete-template") return deleteTemplate(text(form, "id"));
   if (op === "save-connection") {
     const type = text(form, "type");

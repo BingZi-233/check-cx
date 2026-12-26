@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { acceptSiteImage, DEFAULT_SITE_DESCRIPTION, DEFAULT_SITE_TITLE, parseFooterLinks, parsePublicHttpUrl, parseSiteDescription, parseSiteFooterText, parseSiteMaintenanceMessage, parseSiteTitle, parseThemeColor, readFooterLinks, type SiteFooterLink } from "@check-cx/domain";
+import { acceptSiteImage, DEFAULT_SITE_DESCRIPTION, DEFAULT_SITE_TITLE, parseFooterLinks, parsePublicHttpUrl, parseSiteDescription, parseSiteFooterText, parseSiteMaintenanceMessage, parseSiteTitle, parseThemeColor, readFooterLinks, type SiteBundle, type SiteBundleAsset, type SiteFooterLink } from "@check-cx/domain";
 import { getDb, getSql } from "./client.ts";
 import { bumpRevision } from "./revision.ts";
 import { siteSettings } from "./schema.ts";
@@ -76,4 +76,15 @@ export async function saveSiteSettings(next: SiteSettingsWrite): Promise<void> {
       maintenance_enabled = EXCLUDED.maintenance_enabled, maintenance_message = EXCLUDED.maintenance_message, updated_at = now()
   `;
   await bumpRevision();
+}
+function siteAssetWrite(asset: SiteBundleAsset | null): SiteAssetWrite {
+  if (!asset) return { mode: "clear" };
+  if ("url" in asset) return { mode: "url", url: asset.url };
+  return { mode: "upload", data: Uint8Array.from(Buffer.from(asset.dataBase64, "base64")), mime: asset.mime };
+}
+export async function importSiteBundle(site: SiteBundle): Promise<void> {
+  await saveSiteSettings({
+    title: site.title, description: site.description, footerText: site.footerText, footerLinks: site.footerLinks, themeColor: site.themeColor,
+    maintenanceEnabled: site.maintenanceEnabled, maintenanceMessage: site.maintenanceMessage, logo: siteAssetWrite(site.logo), favicon: siteAssetWrite(site.favicon),
+  });
 }

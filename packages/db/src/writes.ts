@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import { canonicalApiStyle, isProviderType, legacyRequestQuery, normalizeBaseURL, normalizeRequestQuery, typesMatch, type ApiStyle, type ProviderType, type Role, type TemplateBundleItem } from "@check-cx/domain";
+import { canonicalApiStyle, isProviderType, legacyRequestQuery, normalizeBaseURL, normalizeRequestQuery, typesMatch, type ApiStyle, type ConnectionBundleItem, type GroupBundleItem, type NotificationBundleItem, type ProviderType, type Role, type TemplateBundleItem, type UserBundleItem } from "@check-cx/domain";
 import { getDb } from "./client.ts";
 import { bumpRevision } from "./revision.ts";
 import { adminUsers, checkConfigs, checkConnections, checkModels, checkRequestTemplates, groupInfo, systemNotifications } from "./schema.ts";
@@ -313,6 +313,156 @@ export async function deleteAdminUser(id: string): Promise<void> {
   await getDb().transaction(async (tx) => {
     await guardLastAdmin(tx, id);
     await tx.delete(adminUsers).where(eq(adminUsers.id, id));
+  });
+  await bumpRevision();
+}
+function connectionKey(type: string, endpoint: string, apiKey: string): string { return `${type}\0${endpoint}\0${apiKey}`; }
+export async function importConnectionBundle(rows: ConnectionBundleItem[]): Promise<void> {
+  if (rows.length === 0) throw new Error("文件里没有连接");
+  const touched: string[] = [];
+  await getDb().transaction(async (tx) => {
+    const templates = await tx.select({ id: checkRequestTemplates.id, name: checkRequestTemplates.name, type: checkRequestTemplates.type }).from(checkRequestTemplates);
+    const templateById = new Map(templates.map((row) => [row.id, row]));
+    const templateByName = new Map(templates.map((row) => [`${row.type}\0${row.name}`, row]));
+    const connections = await tx.select().from(checkConnections);
+    const byId = new Map(connections.map((row) => [row.id, row]));
+    const byKey = new Map(connections.filter((row) => row.apiKey).map((row) => [connectionKey(row.type, row.endpoint, row.apiKey), row]));
+    const claimed = new Set<string>();
+    const db = tx as unknown as QueryDb;
+    const now = new Date();
+    for (const row of rows) {
+      const keyed = row.apiKey ? byKey.get(connectionKey(row.type, row.endpoint, row.apiKey)) : undefined;
+      const current = (row.id ? byId.get(row.id) : undefined) ?? keyed;
+      if (row.id && keyed && current && keyed.id !== current.id) throw new Error("连接包里的 id 和地址密钥指向不同连接");
+      if (current && claimed.has(current.id)) throw new Error("连接包里有重复的连接");
+      const apiKey = row.apiKey || current?.apiKey || "";
+      if (!apiKey) throw new Error("新建连接需要 API key");
+      const wanted = new Map<string, { enabled: boolean; templateId: string | null }>();
+      for (const model of row.models) {
+        const named = model.templateName ? templateByName.get(`${row.type}\0${model.templateName}`) : undefined;
+        const byTemplateId = model.templateId ? templateById.get(model.templateId) : undefined;
+        const template = (byTemplateId && byTemplateId.type === row.type ? byTemplateId : undefined) ?? named;
+        if ((model.templateId || model.templateName) && !template) throw new Error("模板不存在");
+        wanted.set(await ensureModel(db, row.type, model.name), { enabled: model.enabled, templateId: template?.id ?? null });
+      }
+      let connectionId = current?.id;
+      if (current && connectionId) {
+        byKey.delete(connectionKey(current.type, current.endpoint, current.apiKey));
+        await tx.update(checkConnections).set({
+          type: row.type, apiStyle: row.apiStyle, endpoint: row.endpoint, requestQuery: row.requestQuery, apiKey, enabled: row.enabled,
+          isMaintenance: row.isMaintenance, groupName: row.groupName, subgroup: row.subgroup, updatedAt: now,
+        }).where(eq(checkConnections.id, connectionId));
+      } else {
+        const inserted = await tx.insert(checkConnections).values({
+          ...(row.id ? { id: row.id } : {}), type: row.type, apiStyle: row.apiStyle, endpoint: row.endpoint, requestQuery: row.requestQuery,
+          apiKey, enabled: row.enabled, isMaintenance: row.isMaintenance, groupName: row.groupName, subgroup: row.subgroup, createdAt: now, updatedAt: now,
+        }).returning({ id: checkConnections.id });
+        connectionId = inserted[0]?.id;
+      }
+      if (!connectionId) throw new Error("保存连接失败");
+      claimed.add(connectionId);
+      touched.push(connectionId);
+      const existingConfigs = await tx.select({ id: checkConfigs.id, modelId: checkConfigs.modelId, enabled: checkConfigs.enabled, templateId: checkConfigs.templateId }).from(checkConfigs).where(eq(checkConfigs.connectionId, connectionId));
+      const removeIds = existingConfigs.filter((item) => !wanted.has(item.modelId)).map((item) => item.id);
+      if (removeIds.length > 0) await tx.delete(checkConfigs).where(inArray(checkConfigs.id, removeIds));
+      for (const item of existingConfigs) {
+        const next = wanted.get(item.modelId);
+        if (!next || (next.enabled === item.enabled && next.templateId === item.templateId)) continue;
+        await tx.update(checkConfigs).set({ enabled: next.enabled, templateId: next.templateId, updatedAt: now }).where(eq(checkConfigs.id, item.id));
+      }
+      const present = new Set(existingConfigs.map((item) => item.modelId));
+      for (const [modelId, next] of wanted) {
+        if (present.has(modelId)) continue;
+        await tx.insert(checkConfigs).values({ connectionId, modelId, enabled: next.enabled, templateId: next.templateId, createdAt: now, updatedAt: now });
+      }
+      const saved = { id: connectionId, type: row.type, endpoint: row.endpoint, apiKey };
+      byId.set(connectionId, { ...(current ?? saved), ...saved } as (typeof connections)[number]);
+      byKey.set(connectionKey(row.type, row.endpoint, apiKey), byId.get(connectionId)!);
+    }
+  });
+  await syncMany(await configIdsFor(touched));
+  await bumpRevision();
+}
+export async function importGroupBundle(rows: GroupBundleItem[]): Promise<void> {
+  if (rows.length === 0) throw new Error("文件里没有分组");
+  await getDb().transaction(async (tx) => {
+    const groups = await tx.select().from(groupInfo);
+    const byId = new Map(groups.map((row) => [row.id, row]));
+    const byName = new Map(groups.map((row) => [row.groupName, row]));
+    const claimed = new Set<string>();
+    const now = new Date();
+    for (const row of rows) {
+      const named = byName.get(row.groupName);
+      const current = (row.id ? byId.get(row.id) : undefined) ?? named;
+      if (row.id && named && current && named.id !== current.id) throw new Error("分组包里的 id 和名称指向不同分组");
+      if (current && claimed.has(current.id)) throw new Error("分组包里有重复的分组");
+      if (current) {
+        await tx.update(groupInfo).set({ groupName: row.groupName, websiteUrl: row.websiteUrl, tags: row.tags, updatedAt: now }).where(eq(groupInfo.id, current.id));
+        claimed.add(current.id);
+        byName.set(row.groupName, { ...current, groupName: row.groupName, websiteUrl: row.websiteUrl, tags: row.tags, updatedAt: now });
+      } else {
+        const inserted = await tx.insert(groupInfo).values({ ...(row.id ? { id: row.id } : {}), groupName: row.groupName, websiteUrl: row.websiteUrl, tags: row.tags, createdAt: now, updatedAt: now }).returning();
+        const created = inserted[0];
+        if (!created) throw new Error("保存分组失败");
+        claimed.add(created.id);
+        byId.set(created.id, created);
+        byName.set(created.groupName, created);
+      }
+    }
+  });
+  await bumpRevision();
+}
+export async function importNotificationBundle(rows: NotificationBundleItem[]): Promise<void> {
+  if (rows.length === 0) throw new Error("文件里没有通知");
+  await getDb().transaction(async (tx) => {
+    const notices = await tx.select().from(systemNotifications);
+    const byId = new Map(notices.map((row) => [row.id, row]));
+    const claimed = new Set<string>();
+    for (const row of rows) {
+      const named = notices.find((item) => item.message === row.message && !claimed.has(item.id));
+      const current = (row.id ? byId.get(row.id) : undefined) ?? named;
+      if (row.id && named && current && named.id !== current.id) throw new Error("通知包里的 id 和内容指向不同通知");
+      if (current && claimed.has(current.id)) throw new Error("通知包里有重复的通知");
+      if (current) {
+        await tx.update(systemNotifications).set({ message: row.message, isActive: row.isActive, level: row.level }).where(eq(systemNotifications.id, current.id));
+        claimed.add(current.id);
+      } else {
+        const inserted = await tx.insert(systemNotifications).values({ ...(row.id ? { id: row.id } : {}), message: row.message, isActive: row.isActive, level: row.level }).returning();
+        if (!inserted[0]) throw new Error("保存通知失败");
+        byId.set(inserted[0].id, inserted[0]);
+        notices.push(inserted[0]);
+        claimed.add(inserted[0].id);
+      }
+    }
+  });
+  await bumpRevision();
+}
+export async function importUserBundle(rows: UserBundleItem[]): Promise<void> {
+  if (rows.length === 0) throw new Error("文件里没有管理员");
+  await getDb().transaction(async (tx) => {
+    const users = await tx.select().from(adminUsers);
+    const byId = new Map(users.map((row) => [row.id, row]));
+    const byEmail = new Map(users.map((row) => [row.email, row]));
+    const now = new Date();
+    for (const row of rows) {
+      const emailed = byEmail.get(row.email);
+      const current = (row.id ? byId.get(row.id) : undefined) ?? emailed;
+      if (row.id && emailed && current && emailed.id !== current.id) throw new Error("管理员包里的 id 和邮箱指向不同账号");
+      if (current) {
+        await tx.update(adminUsers).set({ email: row.email, role: "admin", groupName: null, isActive: row.isActive, updatedAt: now }).where(eq(adminUsers.id, current.id));
+        const next = { ...current, email: row.email, role: "admin", isActive: row.isActive, updatedAt: now };
+        byId.set(current.id, next);
+        byEmail.set(row.email, next);
+      } else {
+        const inserted = await tx.insert(adminUsers).values({ ...(row.id ? { id: row.id } : {}), email: row.email, role: "admin", groupName: null, isActive: row.isActive, invitedAt: now, createdAt: now, updatedAt: now }).returning();
+        const created = inserted[0];
+        if (!created) throw new Error("保存管理员失败");
+        byId.set(created.id, created);
+        byEmail.set(created.email, created);
+      }
+    }
+    const active = [...byId.values()].filter((row) => row.role === "admin" && row.isActive);
+    if (active.length === 0) throw new Error("不能删除或停用最后一名启用的管理员");
   });
   await bumpRevision();
 }

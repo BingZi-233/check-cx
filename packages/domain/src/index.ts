@@ -247,6 +247,15 @@ export type { CatalogTemplate } from "./catalog-import.ts";
 export { templateBundle, templatesFromBundle } from "./template-bundle.ts";
 export type { TemplateBundleItem } from "./template-bundle.ts";
 export {
+  connectionBundle, connectionsFromBundle, encodeBase64, groupBundle, groupsFromBundle, isImportModule, isTransferModule,
+  moduleBundleFilename, notificationBundle, notificationsFromBundle, parseImportBundle, settingsBundle, settingsFromBundle,
+  siteBundle, siteFromBundle, transferModuleLabel, userBundle, usersFromBundle, visitsBundle,
+} from "./module-bundle.ts";
+export type {
+  ConnectionBundleItem, ConnectionBundleModel, GroupBundleItem, ImportModule, NotificationBundleItem, ParsedImportBundle,
+  SettingsBundle, SiteBundle, SiteBundleAsset, TransferModule, UserBundleItem,
+} from "./module-bundle.ts";
+export {
   DEFAULT_VISIT_LIMITS, VISIT_OFFSET_MINUTES, VISIT_PERIODS, VISIT_RANK_LIMIT, VISIT_TIMEZONE, addISODays, chartVisitDays, fillVisitDays, isPublicVisitPath,
   parseVisitPeriod, readUmamiError, readUmamiMetrics, readUmamiPageviews, readUmamiStats, umamiRange, visitPeriodDays, zonedISODate,
 } from "./visits.ts";

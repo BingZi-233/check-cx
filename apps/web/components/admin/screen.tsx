@@ -1,5 +1,5 @@
 import { getRuntimeSettings, listAdminUsers, listConnections, listGroups, listNotifications, listTemplates } from "@check-cx/db";
-import { parseVisitPeriod, type Actor } from "@check-cx/domain";
+import { parseVisitPeriod, type Actor, type TransferModule } from "@check-cx/domain";
 import { AdminFeedback } from "@/components/admin/feedback";
 import { ConnectionFields, GroupFields, NotificationFields, TemplateFields, UserFields } from "@/components/admin/fields";
 import { AdminDenied, ConnectionList, GroupList, NotificationList, SectionHeading, SettingsForm, TemplateList, UserList } from "@/components/admin/lists";
@@ -10,6 +10,7 @@ import { loadVisitReport } from "@/lib/umami-analytics";
 import { readSite } from "@/lib/site";
 import { ADMIN_NAV_GROUPS, isAdminSection, maskKey, sectionMeta, type AdminSectionId } from "@/components/admin/meta";
 import { AdminShell, type AdminNavItem } from "@/components/admin/shell";
+import { ModuleHeaderActions } from "@/components/admin/module-transfer";
 import { TemplateHeaderActions } from "@/components/admin/template-transfer";
 export async function AdminScreen({ actor, image = null, section, saved, error, keep = "", visitPeriod }: {
   actor: Actor; image?: string | null; section: string; saved?: string; error?: string; keep?: string; visitPeriod?: string;
@@ -45,7 +46,7 @@ export async function AdminScreen({ actor, image = null, section, saved, error, 
     <>
       <AdminFeedback saved={saved} error={error} keep={keep} />
       <AdminShell email={actor.email} image={image} section={current} sectionLabel={meta.label} items={items} brand={site.brand}
-        actions={allowed && current === "templates" ? <TemplateHeaderActions /> : null}
+        actions={!allowed ? null : current === "templates" ? <TemplateHeaderActions /> : <ModuleHeaderActions module={transferModule(current)} visitPeriod={period} />}
         create={allowed && meta.create ? { title: meta.createTitle, description: meta.createDescription, op: meta.saveOp, trigger: meta.create, wide: current === "templates" ? "json" : current === "configs", fields: createFields(current, templateChoices, actor.groupName) } : null}>
         {allowed ? (
           <>
@@ -63,6 +64,9 @@ export async function AdminScreen({ actor, image = null, section, saved, error, 
       </AdminShell>
     </>
   );
+}
+function transferModule(section: Exclude<AdminSectionId, "templates">): TransferModule {
+  return section === "configs" ? "connections" : section;
 }
 function createFields(section: AdminSectionId, templates: { id: string; name: string; type: string }[], groupName: string | null) {
   if (section === "configs") return <ConnectionFields idPrefix="connection-new" draft={null} templates={templates} fallbackGroup={groupName} />;

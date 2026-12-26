@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { clampConcurrency, clampOfficialIntervalSeconds, clampPollIntervalSeconds, clampRetentionDays, DEFAULT_CONCURRENCY, DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS, DEFAULT_POLL_INTERVAL_SECONDS, DEFAULT_RETENTION_DAYS, DEFAULT_UMAMI_URL, normalizeAnalyticsConfig, type AnalyticsConfig } from "@check-cx/domain";
+import { clampConcurrency, clampOfficialIntervalSeconds, clampPollIntervalSeconds, clampRetentionDays, DEFAULT_CONCURRENCY, DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS, DEFAULT_POLL_INTERVAL_SECONDS, DEFAULT_RETENTION_DAYS, DEFAULT_UMAMI_URL, normalizeAnalyticsConfig, type AnalyticsConfig, type SettingsBundle } from "@check-cx/domain";
 import { getDb } from "./client.ts";
 import { runtimeSettings } from "./schema.ts";
 export interface RuntimeSettings extends AnalyticsConfig {
@@ -37,4 +37,11 @@ export async function saveRuntimeSettings(next: RuntimeSettings): Promise<void> 
   const analytics = normalizeAnalyticsConfig(next);
   const value = { ...runtimeValues(next), umamiUrl: analytics.url, umamiWebsiteId: analytics.websiteId, umamiApiKey: analytics.apiKey, umamiTrackerEnabled: analytics.trackerEnabled, umamiRecorderEnabled: analytics.recorderEnabled, updatedAt: new Date() };
   await getDb().insert(runtimeSettings).values({ id: 1, ...value }).onConflictDoUpdate({ target: runtimeSettings.id, set: value });
+}
+export async function importSettingsBundle(settings: SettingsBundle): Promise<void> {
+  await saveRuntimeSettings({
+    pollIntervalSeconds: settings.pollIntervalSeconds, concurrency: settings.concurrency, retentionDays: settings.retentionDays,
+    officialStatusIntervalSeconds: settings.officialStatusIntervalSeconds, url: settings.umamiUrl, websiteId: settings.umamiWebsiteId,
+    apiKey: settings.umamiApiKey, trackerEnabled: settings.umamiTrackerEnabled, recorderEnabled: settings.umamiRecorderEnabled,
+  });
 }

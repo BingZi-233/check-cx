@@ -1,8 +1,8 @@
 export { getDb, getSql } from "./client.ts";
 export { dropExpiredPartitions, ensureMonthPartition, ensureMonthRange } from "./partitions.ts";
-export { getRuntimeSettings, saveRuntimeSettings } from "./settings.ts";
+export { getRuntimeSettings, importSettingsBundle, saveRuntimeSettings } from "./settings.ts";
 export type { RuntimeSettings } from "./settings.ts";
-export { getSiteSettings, readSiteAsset, saveSiteSettings } from "./site.ts";
+export { getSiteSettings, importSiteBundle, readSiteAsset, saveSiteSettings } from "./site.ts";
 export type { SiteAsset, SiteAssetWrite, SiteSettings, SiteSettingsWrite } from "./site.ts";
 export { bumpRevision, readRevision } from "./revision.ts";
 export {
@@ -41,7 +41,11 @@ export {
   deleteNotification,
   deleteTemplate,
   importCatalogTemplates,
+  importConnectionBundle,
+  importGroupBundle,
+  importNotificationBundle,
   importTemplateBundle,
+  importUserBundle,
   upsertAdminUser,
   upsertConnection,
   upsertGroup,
