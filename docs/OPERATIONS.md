@@ -22,7 +22,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-面板在 `http://localhost:3000`，管理后台在 `/admin`。没有单独的模型页：模型在连接里勾选，请求模板也在那里按模型选择。`migrate` 服务在 Postgres 健康后按顺序执行 `packages/migrate/src/sql` 里尚未应用的迁移，成功结束后 web 和 worker 才启动。`pnpm dev`、`pnpm start`、`pnpm worker` 也会先跑 `pnpm db:migrate`。
+面板在 `http://localhost:3000`，管理后台在 `/admin`。没有单独的模型页：模型在连接里勾选，请求模板也在那里按模型选择。`migrate` 服务在 Postgres 健康后执行 `packages/migrate/src/schema.sql`，成功结束后 web 和 worker 才启动。`pnpm dev`、`pnpm start`、`pnpm worker` 也会先跑 `pnpm db:migrate`。
 
 ## 环境变量
 
@@ -32,7 +32,7 @@ docker compose up -d --build
 | `BETTER_AUTH_SECRET` | 生产必需 | 会话签名，至少 32 字符 |
 | `BETTER_AUTH_URL` | 生产必需 | 面板对外地址，如 `https://status.example.com` |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | 登录后台时必需 | GitHub OAuth。回调为 `{BETTER_AUTH_URL}/api/auth/callback/github` |
-| `INITIAL_ADMIN_EMAIL` | 否 | 首个管理员邮箱，须与 GitHub 账号邮箱一致。每次迁移时若名单中还没有该邮箱，会写入一条管理员邀请。清空后不再补回。 |
+| `INITIAL_ADMIN_EMAIL` | 否 | 首个管理员邮箱，须与 GitHub 账号邮箱一致。每次建表时若名单中还没有该邮箱，会写入一条管理员邀请。清空后不再补回。 |
 | `CHECK_POLL_INTERVAL_SECONDS` | 否 | 首次默认 270，之后以数据库设置为准 |
 | `CHECK_CONCURRENCY` | 否 | 首次默认 30 |
 | `HISTORY_RETENTION_DAYS` | 否 | 首次默认 30 |

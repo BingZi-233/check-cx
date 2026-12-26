@@ -68,7 +68,7 @@ Check CX 持续探测 OpenAI / Gemini / Anthropic 等 AI 模型 API 的可用性
 
 ### Docker
 
-`docker-compose.yml` 包含 PostgreSQL、一次性迁移、面板和检查进程。迁移成功结束后，面板和检查进程才启动。
+`docker-compose.yml` 包含 PostgreSQL、一次性建表、面板和检查进程。建表成功结束后，面板和检查进程才启动。
 
 ```bash
 cp .env.example .env

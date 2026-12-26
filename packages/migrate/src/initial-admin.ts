@@ -1,5 +1,4 @@
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function parseInitialAdminEmail(raw: string | undefined): string | null {
   const email = raw?.trim().toLowerCase() ?? "";
   if (!email) return null;

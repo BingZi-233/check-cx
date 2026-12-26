@@ -22,7 +22,7 @@
 类型存在普通文本列里，没有 Postgres 枚举。新增类型时改：
 
 - `packages/domain/src/index.ts` 的 `ProviderType`、`API_STYLES`、`defaultApiStyle`、`isProviderType`
-- `packages/migrate/src/sql` 里给 `check_connections.type`、`check_models.type`、`check_request_templates.type` 放宽 `CHECK`，并更新 `check_connections` 的 `api_style` 约束
+- `packages/migrate/src/schema.sql` 里给 `check_connections.type`、`check_models.type`、`check_request_templates.type` 放宽 `CHECK`，并更新 `check_connections` 的 `api_style` 约束
 
 连接上的类型和接口在 `check_connections.type`、`check_connections.api_style`。模型名在 `check_models`。一条被检测的模型是 `check_configs` 的一行，模板挂在 `check_configs.template_id`。
 
@@ -77,7 +77,7 @@ VALUES ('myvendor-default', 'myvendor');
 INSERT INTO check_models (type, model)
 VALUES ('myvendor', 'my-model');
 
--- 先完成上面的类型 CHECK 迁移，再插入。
+-- 先改 schema.sql 里的类型 CHECK，再插入。
 INSERT INTO check_connections (name, type, api_style, endpoint, api_key, enabled, group_name)
 VALUES (
   'MyVendor 主力',
