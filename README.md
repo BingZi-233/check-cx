@@ -27,7 +27,7 @@ No fake probes — every check is a real streaming model call, capturing the tru
 
 ### 🧠 Random Challenge Validation — Built to Catch Fake Relays
 
-Each check asks something a person would actually type in English: a word from a short list note, a detail from a note, or a name they just chose. The wording changes every time. The model has to answer with the one correct word. Canned replies and copies of the prompt fail.
+Each check asks something a person would actually type in English: a short sum, a weekday, or a common fact. The answer is not written in the question, and the wording changes every time. A natural reply that contains the correct word passes. Canned replies and copies of the prompt fail.
 
 ### 📈 History Timeline & Uptime Stats
 
