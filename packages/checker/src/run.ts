@@ -6,14 +6,14 @@ import { streamText } from "ai";
 import pLimit from "p-limit";
 import { DEGRADED_THRESHOLD_MS, HEALTH_CHECK_TIMEOUT_MS, canonicalApiStyle, parseProviderURL, withRequestQuery, type HealthStatus, type ResolvedCheckTarget } from "@check-cx/domain";
 import { generateChallenge, validateResponse } from "./challenge.ts";
-import { requestBody } from "./codex-body.ts";
+import { PROBE_MAX_OUTPUT_TOKENS, requestBody } from "./codex-body.ts";
 import { measureEndpointPing } from "./ping.ts";
 import { providerFetch } from "./provider-fetch.ts";
 import { parseReasoningSuffix, type ReasoningEffort } from "./reasoning.ts";
 import { redactSecret, sanitize } from "./sanitize.ts";
 const EXCLUDED_METADATA_KEYS = new Set(["model", "prompt", "messages", "abortSignal"]);
 // 未知模型不在 SDK 目录里时，省略此项会打兼容模式警告，并被收成 4096。
-const MAX_OUTPUT_TOKENS = 4096;
+const MAX_OUTPUT_TOKENS = PROBE_MAX_OUTPUT_TOKENS;
 const REASONING_PATTERNS = [/codex/i, /\bgpt-5/i, /\bo[1-9](?:-|$)/i, /\bdeepseek-r1/i, /\bqwq/i];
 const ABORTED = /request was aborted\.?/i;
 export interface CheckOutcome {
@@ -121,7 +121,7 @@ async function checkOnce(target: ResolvedCheckTarget): Promise<CheckOutcome> {
     if (!text.trim() && !reasoning.trim()) return outcome(target, "failed", latencyMs, pingLatencyMs, checkedAt, "回复为空", null);
     const stripped = stripThink(text);
     const response = stripped.content || stripped.think || reasoning;
-    const validation = validateResponse(redactSecret(response, target.apiKey), challenge.expectedAnswer);
+    const validation = validateResponse(redactSecret(response, target.apiKey), challenge.expectedAnswer, challenge.prompt);
     const challengeResult = { category: challenge.category, expectedAnswer: challenge.expectedAnswer, responseExcerpt: validation.normalized, passed: validation.valid };
     if (!validation.valid) {
       return outcome(target, "validation_failed", latencyMs, pingLatencyMs, checkedAt, `回复验证失败: 期望 "${challenge.expectedAnswer}", 实际: "${validation.normalized || "(空)"}"`, challengeResult);
