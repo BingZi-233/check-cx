@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Actor } from "@check-cx/domain";
-
 test("saved model listings use only the authorized connection, new ones use form values", async (t) => {
   const saved = {
     type: "anthropic", apiStyle: "native", endpoint: "https://api.example.com/v1",

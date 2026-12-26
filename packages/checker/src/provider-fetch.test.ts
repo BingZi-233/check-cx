@@ -4,12 +4,10 @@ import test, { type TestContext } from "node:test";
 import { listProviderModels } from "./models.ts";
 import { measureEndpointPing } from "./ping.ts";
 import { lookupPublicAddress } from "./provider-fetch.ts";
-
 const publicAddresses = [
   { address: "1.1.1.1", family: 4 },
   { address: "2606:4700:4700::1111", family: 6 },
 ];
-
 function mockLookup(t: TestContext, addresses: LookupAddress[]) {
   return t.mock.method(dns, "lookup", (host: string, options: LookupOptions, done: (error: null, result: LookupAddress[]) => void) => {
     assert.equal(host, "provider.example");
@@ -17,7 +15,6 @@ function mockLookup(t: TestContext, addresses: LookupAddress[]) {
     queueMicrotask(() => done(null, addresses));
   });
 }
-
 function resolveForSocket(all: boolean) {
   return new Promise((resolve, reject) => {
     lookupPublicAddress("provider.example", { all }, (error, address, family) => {
@@ -26,7 +23,6 @@ function resolveForSocket(all: boolean) {
     });
   });
 }
-
 test("socket lookup returns only the checked addresses and rechecks every request", async (t) => {
   const records = [...publicAddresses];
   const lookup = mockLookup(t, records);
@@ -38,7 +34,6 @@ test("socket lookup returns only the checked addresses and rechecks every reques
   await assert.rejects(resolveForSocket(true), /解析结果无效/);
   assert.equal(lookup.mock.callCount(), 4);
 });
-
 test("model listing and ping reject mixed DNS answers before connecting", async (t) => {
   const lookup = mockLookup(t, [...publicAddresses, { address: "fd00::1", family: 6 }]);
   const baseURL = "https://provider.example/v1";

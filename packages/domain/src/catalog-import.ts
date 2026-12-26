@@ -1,6 +1,5 @@
 import { claudePrefix } from "./claude-prefix.ts";
 import { codexPrefix } from "./codex-prefix.ts";
-
 export interface CatalogTemplate {
   name: string;
   model: string;
@@ -8,31 +7,25 @@ export interface CatalogTemplate {
   requestHeader: Record<string, string>;
   metadata: Record<string, unknown>;
 }
-
 const VERBOSITY = new Set(["low", "medium", "high"]);
-
 interface CodexContent {
   type: string;
   text: string;
 }
-
 interface CodexMessage {
   baseInstructions: boolean;
   passthrough: Record<string, unknown>;
   content: CodexContent[];
 }
-
 function recordOf(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   return value as Record<string, unknown>;
 }
-
 function isCatalogModel(item: Record<string, unknown>): boolean {
   return typeof item.slug === "string"
     && item.slug.trim().length > 0
     && (typeof item.use_responses_lite === "boolean" || Array.isArray(item.supported_reasoning_levels));
 }
-
 function probeUuid(seed: string): string {
   let state = 2166136261;
   const bytes: number[] = [];
@@ -46,14 +39,12 @@ function probeUuid(seed: string): string {
   const hex = bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
-
 function clientVersion(root: Record<string, unknown>): string {
   if (typeof root.client_version !== "string") return "";
   const version = root.client_version.trim();
   if (!/^[\w.+-]{1,32}$/.test(version)) return "";
   return version;
 }
-
 /** Codex 把目录里的 ultra 发成 max。none 表示这次请求不带推理档位。 */
 function reasoningEffort(record: Record<string, unknown>): string {
   if (typeof record.default_reasoning_level !== "string") return "";
@@ -62,27 +53,23 @@ function reasoningEffort(record: Record<string, unknown>): string {
   if (effort === "ultra") return "max";
   return effort;
 }
-
 function reasoningSummary(record: Record<string, unknown>): string {
   if (typeof record.default_reasoning_summary !== "string") return "";
   const summary = record.default_reasoning_summary.trim().toLowerCase();
   if (!summary || summary === "none") return "";
   return summary;
 }
-
 function usesCodeMode(record: Record<string, unknown>): boolean {
   const mode = typeof record.tool_mode === "string" ? record.tool_mode.trim().toLowerCase() : "";
   if (mode === "code_mode" || mode === "code_mode_only") return true;
   return record.shell_type === "unified_exec";
 }
-
 function isBaseInstructions(message: Record<string, unknown>): boolean {
   const passthrough = message.internal_chat_message_metadata_passthrough;
   if (!passthrough || typeof passthrough !== "object" || Array.isArray(passthrough)) return false;
   const kinds = (passthrough as { content_item_kinds?: unknown }).content_item_kinds;
   return Array.isArray(kinds) && kinds.includes("model.base_instructions");
 }
-
 function messageText(message: Record<string, unknown>): string {
   if (!Array.isArray(message.content)) return "";
   return message.content.map((part) => {
@@ -91,13 +78,11 @@ function messageText(message: Record<string, unknown>): string {
     return typeof text === "string" ? text : "";
   }).join("");
 }
-
 function instructionsText(record: Record<string, unknown>): string {
   const messages = recordOf(record.model_messages);
   if (!messages || typeof messages.instructions_template !== "string") return "";
   return messages.instructions_template;
 }
-
 /** 目录里的模型说明替换抓到的那一份。技能、权限和协作消息保持 Codex 原文。 */
 function developerMessages(record: Record<string, unknown>, turnId: string): Record<string, unknown>[] {
   const instructions = instructionsText(record);
@@ -115,13 +100,11 @@ function developerMessages(record: Record<string, unknown>, turnId: string): Rec
   }
   return result;
 }
-
 function verbosity(record: Record<string, unknown>): string {
   if (record.support_verbosity !== true || typeof record.default_verbosity !== "string") return "";
   const value = record.default_verbosity.trim().toLowerCase();
   return VERBOSITY.has(value) ? value : "";
 }
-
 function codexTemplate(
   model: string,
   name: string,
@@ -192,13 +175,10 @@ function codexTemplate(
   if (level) metadata.text = { verbosity: level };
   return { name, model, type: "openai", requestHeader, metadata };
 }
-
 const CLAUDE_MODELS = ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-5", "claude-sonnet-5-6"];
-
 function isFable(model: string): boolean {
   return model.toLowerCase().includes("fable");
 }
-
 /** Claude Code 的系统提示和工具。探活只追加用户消息。名称里带 fable 的模型不写。 */
 export function claudeProbeTemplates(models: readonly string[] = CLAUDE_MODELS): CatalogTemplate[] {
   const seen = new Set<string>();
@@ -240,7 +220,6 @@ export function claudeProbeTemplates(models: readonly string[] = CLAUDE_MODELS):
   }
   return result;
 }
-
 /** 从 Codex 导出的模型目录取出可调用模型，并写成 Codex Responses 探活请求。 */
 export function templatesFromCatalog(payload: unknown): CatalogTemplate[] {
   const root = recordOf(payload);

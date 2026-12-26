@@ -15,7 +15,6 @@ export function requestBody(
   }
   return { ...sdkBody, ...metadata };
 }
-
 const RESPONSES_ONLY = new Set([
   "input",
   "client_metadata",
@@ -32,7 +31,6 @@ const RESPONSES_ONLY = new Set([
   "system",
   "max_tokens",
 ]);
-
 function codexRequestBody(sdkBody: Record<string, unknown>, metadata: Record<string, unknown>): Record<string, unknown> | null {
   if (!Array.isArray(metadata.input) || !isRecord(metadata.client_metadata)) return null;
   const input = [...metadata.input];
@@ -57,7 +55,6 @@ function codexRequestBody(sdkBody: Record<string, unknown>, metadata: Record<str
   body.client_metadata = metadata.client_metadata;
   return body;
 }
-
 function challengeText(body: Record<string, unknown>): string {
   if (typeof body.prompt === "string" && body.prompt.trim()) return body.prompt;
   for (const source of [body.input, body.messages]) {
@@ -71,7 +68,6 @@ function challengeText(body: Record<string, unknown>): string {
   }
   return "";
 }
-
 function textOf(value: unknown): string {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map(textOf).filter(Boolean).join("");
@@ -80,7 +76,6 @@ function textOf(value: unknown): string {
   if (value.content !== undefined) return textOf(value.content);
   return "";
 }
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }

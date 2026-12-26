@@ -1,7 +1,5 @@
 import { getSql } from "./client.ts";
-
 const TABLES = new Set(["check_history", "check_challenges"]);
-
 function monthBounds(instant: Date): { nameSuffix: string; from: string; to: string } {
   const start = new Date(Date.UTC(instant.getUTCFullYear(), instant.getUTCMonth(), 1));
   const end = new Date(Date.UTC(instant.getUTCFullYear(), instant.getUTCMonth() + 1, 1));
@@ -12,7 +10,6 @@ function monthBounds(instant: Date): { nameSuffix: string; from: string; to: str
     to: end.toISOString(),
   };
 }
-
 export async function ensureMonthPartition(
   table: "check_history" | "check_challenges",
   instant: Date,
@@ -25,7 +22,6 @@ export async function ensureMonthPartition(
     `CREATE TABLE IF NOT EXISTS ${partition} PARTITION OF ${table} FOR VALUES FROM ('${from}') TO ('${to}')`,
   );
 }
-
 export async function ensureMonthRange(
   table: "check_history" | "check_challenges",
   from: Date,
@@ -38,7 +34,6 @@ export async function ensureMonthRange(
     cursor.setUTCMonth(cursor.getUTCMonth() + 1);
   }
 }
-
 export async function dropExpiredPartitions(
   table: "check_history" | "check_challenges",
   cutoff: Date,

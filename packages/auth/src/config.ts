@@ -8,7 +8,6 @@ export function authSecret(secret: string | undefined, environment: string | und
   }
   return secret;
 }
-
 export function authAllowedHosts(configured: string | undefined, environment: string | undefined): string[] {
   const hosts = new Set<string>(environment === "production" ? [] : ["localhost:*", "127.0.0.1:*", "192.168.*.*", "10.*.*.*"]);
   if (configured) {

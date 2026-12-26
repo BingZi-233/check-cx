@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { drizzle } from "drizzle-orm/pg-proxy";
-
 test("delete and disable lock enabled admins and protect the last one", async (t) => {
   const user = { id: "admin-1", email: "admin@example.com", role: "admin" as const, isActive: false, groupName: null };
   let active = [user.id];

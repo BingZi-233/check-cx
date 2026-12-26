@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { requestBody } from "./codex-body.ts";
-
 const metadata = {
   model: "gpt-6.2-sol",
   stream: true,
@@ -18,7 +17,6 @@ const metadata = {
   text: { verbosity: "low" },
   client_metadata: { session_id: "session-1" },
 };
-
 test("responses checks replace the SDK body with the Codex envelope", () => {
   const body = requestBody(
     {
@@ -51,7 +49,6 @@ test("responses checks replace the SDK body with the Codex envelope", () => {
   assert.equal((input[2]?.content as Array<{ text: string }>)[0]?.text, "A: banana");
   assert.deepEqual(body.text, { verbosity: "low" });
 });
-
 test("chat completions keep the probe message and drop the Responses envelope", () => {
   const body = requestBody(
     { model: "gpt-4.1", messages: [{ role: "user", content: "hi" }] },
@@ -70,7 +67,6 @@ test("chat completions keep the probe message and drop the Responses envelope", 
   assert.equal(body.tools, undefined);
   assert.deepEqual(body.reasoning, { effort: "low" });
 });
-
 test("anthropic messages keep the probe message and take Claude Code metadata", () => {
   const body = requestBody(
     { model: "claude-opus-5-5", messages: [{ role: "user", content: "A: banana" }], max_tokens: 4096, stream: true },
@@ -91,7 +87,6 @@ test("anthropic messages keep the probe message and take Claude Code metadata", 
   assert.deepEqual(body.thinking, { type: "adaptive" });
   assert.equal((body.tools as Array<{ name: string }>)[0]?.name, "Bash");
 });
-
 test("other templates still merge onto the SDK body", () => {
   const body = requestBody(
     { model: "gpt-4.1", messages: [{ role: "user", content: "hi" }] },

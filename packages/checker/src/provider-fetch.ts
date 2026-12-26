@@ -2,9 +2,7 @@ import dns from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
 import { Agent } from "undici";
 import { isPrivateAddress, parseProviderURL } from "@check-cx/domain";
-
 export class ProviderAddressError extends Error {}
-
 export const lookupPublicAddress: LookupFunction = (hostname, options, callback) => {
   // 不沿用 net.connect 的 ADDRCONFIG / family 限制，先检查全部 A 和 AAAA。
   dns.lookup(hostname, { all: true, family: 0 }, (error, addresses) => {
@@ -20,7 +18,6 @@ export const lookupPublicAddress: LookupFunction = (hostname, options, callback)
     callback(null, addresses[0].address, addresses[0].family);
   });
 };
-
 // 每个请求都要重新解析，禁止复用上一次校验的连接。
 const dispatcher = new Agent({
   pipelining: 0,
@@ -28,7 +25,6 @@ const dispatcher = new Agent({
   autoSelectFamily: true,
   connect: { lookup: lookupPublicAddress },
 });
-
 export async function providerFetch(input: string | URL | Request, init: RequestInit): Promise<Response> {
   // IP 字面量不会触发 lookup，必须单独校验实际请求地址。
   parseProviderURL(input instanceof Request ? input.url : String(input));

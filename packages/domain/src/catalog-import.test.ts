@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { claudeProbeTemplates, templatesFromCatalog } from "./catalog-import.ts";
-
 const catalog = {
   client_version: "0.172.0",
   models: [
@@ -33,12 +32,10 @@ const catalog = {
     },
   ],
 };
-
 test("catalog import writes a Codex responses request for callable models", () => {
   const templates = templatesFromCatalog(catalog);
   assert.deepEqual(templatesFromCatalog(catalog), templates);
   assert.deepEqual(templates.map((template) => template.model), ["gpt-6.2-sol", "gpt-6.3-astra"]);
-
   const sol = templates[0];
   assert.ok(sol);
   assert.equal(sol.name, "gpt-6.2-sol");
@@ -89,7 +86,6 @@ test("catalog import writes a Codex responses request for callable models", () =
   assert.deepEqual(sol.metadata.reasoning, { effort: "low", context: "all_turns" });
   assert.deepEqual(sol.metadata.include, ["reasoning.encrypted_content"]);
   assert.deepEqual(sol.metadata.text, { verbosity: "low" });
-
   const astra = templates[1];
   assert.ok(astra);
   assert.equal(astra.requestHeader["x-openai-internal-codex-responses-lite"], undefined);
@@ -111,7 +107,6 @@ test("catalog import writes a Codex responses request for callable models", () =
   );
   assert.notEqual(metadata.session_id, (astra.metadata.client_metadata as Record<string, string>).session_id);
 });
-
 test("catalog import sends ultra as max and keeps a versionless Codex user agent", () => {
   const [template] = templatesFromCatalog({
     models: [
@@ -129,7 +124,6 @@ test("catalog import sends ultra as max and keeps a versionless Codex user agent
   assert.equal(template?.requestHeader["User-Agent"], "codex_cli_rs");
   assert.deepEqual(template?.metadata.reasoning, { effort: "max", summary: "auto", context: "all_turns" });
 });
-
 test("claude templates keep the Claude Code prefix and skip fable", () => {
   assert.deepEqual(claudeProbeTemplates().map((template) => template.model), [
     "claude-opus-5-5",
@@ -171,7 +165,6 @@ test("claude templates keep the Claude Code prefix and skip fable", () => {
     assert.equal(packed.includes(needle), false, needle);
   }
 });
-
 test("catalog import rejects a normal model list", () => {
   assert.throws(() => templatesFromCatalog({ data: [{ id: "gpt-4.1" }] }), /模型目录格式无效/);
 });

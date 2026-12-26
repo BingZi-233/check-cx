@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { drizzle } from "drizzle-orm/pg-proxy";
 import { emptyStatistics } from "@check-cx/domain";
-
 test("round writes share one transaction and a failure at any step aborts it", async (t) => {
   const events: string[] = [];
   const tables = ["check_history", "check_challenges", "check_snapshots", "data_revision"];
@@ -31,7 +30,6 @@ test("round writes share one transaction and a failure at any step aborts it", a
   t.mock.module("./client.ts", { namedExports: { getDb, getSql: assert.fail } });
   t.mock.module("./partitions.ts", { namedExports: { ensureMonthPartition } });
   const { saveRoundResults } = await import("./history.ts");
-
   const checkedAt = new Date("2026-12-01T00:00:00Z");
   const configId = "test";
   const latest = { status: "operational" as const, latencyMs: 1, pingLatencyMs: 2, checkedAt: checkedAt.toISOString(), message: "ok" };

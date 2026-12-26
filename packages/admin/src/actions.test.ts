@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as db from "@check-cx/db";
-
 test("saving a group rejects unsafe links and normalizes valid websites", async (t) => {
   const upsertGroup = t.mock.fn(async (input: { websiteUrl: string | null }) => input);
   t.mock.module("@check-cx/db", { namedExports: { ...db, upsertGroup } });

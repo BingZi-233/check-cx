@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
 import type * as db from "@check-cx/db";
-
 test("worker skips a busy lock, releases the connection and retries settings and round write failures", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.mock.method(process, "loadEnvFile", () => {});
@@ -56,7 +55,6 @@ test("worker skips a busy lock, releases the connection and retries settings and
   assert.equal(failures(), 2);
   assert.match(queries[2], /pg_advisory_unlock/);
   assert.equal(conn.release.mock.callCount(), 2);
-
   offline = false;
   t.mock.timers.tick(10_000);
   await setImmediate();
@@ -67,7 +65,6 @@ test("worker skips a busy lock, releases the connection and retries settings and
   assert.equal(saveAggregateMetrics.mock.callCount(), 0);
   assert.equal(dropExpiredPartitions.mock.callCount(), 0);
   assert.equal(saveOfficialStatus.mock.callCount(), 0);
-
   t.mock.timers.tick(9_999);
   await setImmediate();
   assert.equal(runChecks.mock.callCount(), 1);

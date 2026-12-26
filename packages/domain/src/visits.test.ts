@@ -14,7 +14,6 @@ import {
   umamiRange,
   zonedISODate,
 } from "./visits.ts";
-
 test("visit period and Beijing date", () => {
   assert.equal(parseVisitPeriod(undefined), "7d");
   assert.equal(parseVisitPeriod("180d"), "180d");
@@ -28,7 +27,6 @@ test("visit period and Beijing date", () => {
   assert.equal(range.startAt, Date.parse("2026-12-08T00:00:00.000+08:00"));
   assert.equal(range.endAt, Date.parse("2026-12-14T23:59:59.999+08:00"));
 });
-
 test("umami stats, pages, and ranks stay on public paths", () => {
   assert.deepEqual(readUmamiStats({ pageviews: 12, visits: { value: 4 } }), { pageviews: 12, visits: 4 });
   assert.deepEqual(
@@ -65,7 +63,6 @@ test("umami stats, pages, and ranks stay on public paths", () => {
   assert.equal(isPublicVisitPath("/api/live"), false);
   assert.equal(readUmamiError({ error: { message: "Unauthorized" } }), "Unauthorized");
 });
-
 test("umami settings normalize the saved address and website id", () => {
   const stored = normalizeAnalyticsConfig({
     url: "https://analyze.bingzi.online/",

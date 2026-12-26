@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyStatistics } from "@check-cx/domain";
-
 test("status filters share one snapshot per revision and recover from failed reads", async (t) => {
   let revision = "one";
   const readRevision = t.mock.fn(async () => revision);

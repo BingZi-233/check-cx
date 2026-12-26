@@ -1,7 +1,6 @@
 import { listProviderModels } from "@check-cx/checker";
 import { findConnectionById } from "@check-cx/db";
 import { canManageGroup, isApiStyleFor, isProviderType, type Actor } from "@check-cx/domain";
-
 export async function fetchModelList(
   actor: Actor,
   input: {

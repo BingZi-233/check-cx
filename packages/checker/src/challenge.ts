@@ -1,14 +1,11 @@
 /** 探活用户消息。询问库每次抽一条日常问法，答案仍是一个词。 */
 export type ChallengeCategory = "category_select" | "reading_comprehension" | "instruction_following";
-
 export interface Challenge {
   prompt: string;
   expectedAnswer: string;
   category: ChallengeCategory;
 }
-
 const MAX_ANSWER_TOKENS = 6;
-
 const CATEGORY_BANK: Record<string, string[]> = {
   animal: ["cat", "dog", "tiger", "horse", "rabbit", "eagle", "dolphin", "wolf", "lion", "zebra", "camel", "shark", "whale", "panda", "sheep", "goat"],
   fruit: ["apple", "banana", "grape", "mango", "peach", "lemon", "cherry", "pear", "plum", "kiwi", "melon", "olive", "lime", "apricot", "coconut", "papaya", "fig", "guava", "orange", "berry"],
@@ -37,12 +34,10 @@ const CATEGORY_BANK: Record<string, string[]> = {
   language: ["english", "spanish", "french", "german", "arabic", "hindi", "russian", "korean", "latin", "greek", "italian", "portuguese", "swedish", "dutch", "polish"],
   season: ["spring", "summer", "autumn", "winter"],
 };
-
 const COMP_COLORS = ["brown", "gray", "golden", "spotted", "striped", "pale", "dark", "bright", "tan", "russet", "auburn", "cream", "tawny", "ashen", "rosy", "sandy", "rusty", "navy"];
 const COMP_ANIMALS = ["fox", "owl", "bear", "deer", "frog", "crow", "otter", "lynx", "hare", "moose", "bison", "yak", "boar", "hawk", "dove", "mule", "stoat", "badger", "beaver", "weasel", "puma", "koala", "llama", "rhino"];
 const COMP_ACTIONS = ["slept", "jumped", "rested", "waited", "played", "hid", "stared", "wandered", "crawled", "climbed", "swam", "ran", "sat", "stood", "watched", "listened", "sniffed", "grazed", "paced", "dozed"];
 const COMP_PLACES = ["river", "mountain", "garden", "market", "forest", "lake", "bridge", "castle", "pond", "cave", "beach", "cliff", "harbor", "meadow", "valley", "island", "desert", "canyon", "marsh", "swamp", "pier", "dock", "yard", "plaza"];
-
 const CLOSERS = [
   "Don't use any tools. Answer with that single word and nothing else.",
   "No tool calls and no explanation — just the one word.",
@@ -61,9 +56,7 @@ const CLOSERS = [
   "I can only paste a single word, so don't add more and don't use tools.",
   "The next line should be the word alone, with no tool call.",
 ];
-
 type Fact = { animal: string; color: string; action: string; place: string };
-
 const CATEGORY_FRAMES: Array<(label: string, options: string[]) => string> = [
   (label, options) => `Hey, I'm tagging a list and lost track. Which one is ${label}? ${options.join(", ")}`,
   (label, options) => `Quick favor — pull ${label} out of these: ${options.join(" / ")}`,
@@ -94,7 +87,6 @@ const CATEGORY_FRAMES: Array<(label: string, options: string[]) => string> = [
   (label, options) => `Spreadsheet column is "${label}". Which cell is right? ${sentence(options)}`,
   (label, options) => `I'm making a quiz and the clue is ${label}. The choices are ${options.join(", ")}`,
 ];
-
 const STORY_OPENERS = [
   "Can you check this note I scribbled?",
   "I drafted a short scene and need one detail.",
@@ -113,7 +105,6 @@ const STORY_OPENERS = [
   "Small favor while I edit this paragraph.",
   "From a description I am cleaning up:",
 ];
-
 const FACT_STYLES: Array<(fact: Fact) => string> = [
   (fact) => `The ${fact.color} ${fact.animal} ${fact.action} near the ${fact.place}.`,
   (fact) => `A ${fact.animal} was by the ${fact.place}. It was ${fact.color}, and it ${fact.action}.`,
@@ -124,7 +115,6 @@ const FACT_STYLES: Array<(fact: Fact) => string> = [
   (fact) => `One ${fact.color} ${fact.animal} ${fact.action} beside the ${fact.place}.`,
   (fact) => `The ${fact.animal} near the ${fact.place} was ${fact.color}. It ${fact.action}.`,
 ];
-
 const COLOR_ASKS = [
   (animal: string) => `what color was the ${animal}`,
   (animal: string) => `which color was that ${animal}`,
@@ -133,7 +123,6 @@ const COLOR_ASKS = [
   (animal: string) => `which color did the ${animal} have`,
   (animal: string) => `how did the ${animal} look, color wise`,
 ];
-
 const PLACE_ASKS = [
   (animal: string) => `where was the ${animal}`,
   (animal: string) => `which place was the ${animal} near`,
@@ -142,7 +131,6 @@ const PLACE_ASKS = [
   (animal: string) => `what place had the ${animal}`,
   (animal: string) => `which spot was the ${animal} at`,
 ];
-
 const INSTRUCTION_FRAMES: Array<(correct: string, rejectedA: string, rejectedB: string) => string> = [
   (correct, rejectedA, rejectedB) => `I'm naming a cache key. Not ${rejectedA} and not ${rejectedB} — call it ${correct}. What should the key be?`,
   (correct, rejectedA, rejectedB) => `The badge should say ${correct}. We already rejected ${rejectedA} and ${rejectedB}. What text goes on the badge?`,
@@ -175,7 +163,6 @@ const INSTRUCTION_FRAMES: Array<(correct: string, rejectedA: string, rejectedB: 
   (correct, rejectedA, rejectedB) => `Call the script ${correct}. ${rejectedA} and ${rejectedB} are leftovers. What should the script be called?`,
   (correct, rejectedA, rejectedB) => `The button label is ${correct}, not ${rejectedA} or ${rejectedB}. What does the button say?`,
 ];
-
 function assertDistinct(groups: string[][]): void {
   const seen = new Map<string, number>();
   for (const [index, group] of groups.entries()) {
@@ -187,10 +174,8 @@ function assertDistinct(groups: string[][]): void {
     }
   }
 }
-
 assertDistinct(Object.values(CATEGORY_BANK));
 assertDistinct([COMP_COLORS, COMP_ANIMALS, COMP_ACTIONS, COMP_PLACES]);
-
 export function probeLibraryCounts(): {
   categories: number;
   words: number;
@@ -214,11 +199,9 @@ export function probeLibraryCounts(): {
     readingWords: COMP_COLORS.length + COMP_ANIMALS.length + COMP_ACTIONS.length + COMP_PLACES.length,
   };
 }
-
 function pick<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
-
 function sample<T>(items: readonly T[], count: number): T[] {
   const pool = [...items];
   const result: T[] = [];
@@ -227,7 +210,6 @@ function sample<T>(items: readonly T[], count: number): T[] {
   }
   return result;
 }
-
 function shuffle<T>(items: T[]): T[] {
   const result = [...items];
   for (let index = result.length - 1; index > 0; index -= 1) {
@@ -236,28 +218,22 @@ function shuffle<T>(items: T[]): T[] {
   }
   return result;
 }
-
 function article(word: string): string {
   return "aeiou".includes(word[0] ?? "") ? "an" : "a";
 }
-
 function sentence(options: string[]): string {
   if (options.length < 2) return options.join("");
   return `${options.slice(0, -1).join(", ")}, or ${options[options.length - 1]}`;
 }
-
 function bullets(options: string[]): string {
   return options.map((word) => `- ${word}`).join("\n");
 }
-
 function numbered(options: string[]): string {
   return options.map((word, index) => `${index + 1}. ${word}`).join("\n");
 }
-
 function finish(text: string): string {
   return `${text}\n\n${pick(CLOSERS)}`;
 }
-
 function generateCategorySelect(): Challenge {
   const categories = Object.keys(CATEGORY_BANK);
   const targetCategory = pick(categories);
@@ -267,7 +243,6 @@ function generateCategorySelect(): Challenge {
   const label = `${article(targetCategory)} ${targetCategory}`;
   return { prompt: finish(pick(CATEGORY_FRAMES)(label, options)), expectedAnswer: correct, category: "category_select" };
 }
-
 function generateReadingComprehension(): Challenge {
   const count = 4 + Math.floor(Math.random() * 3);
   const facts = sample(COMP_ANIMALS, count).map((animal) => ({
@@ -289,7 +264,6 @@ function generateReadingComprehension(): Challenge {
     category: "reading_comprehension",
   };
 }
-
 function generateInstruction(): Challenge {
   const pool = Object.values(CATEGORY_BANK).flat();
   const [correct, rejectedA, rejectedB] = sample(pool, 3);
@@ -299,18 +273,15 @@ function generateInstruction(): Challenge {
     category: "instruction_following",
   };
 }
-
 export function generateChallenge(): Challenge {
   const roll = Math.random();
   if (roll < 1 / 3) return generateCategorySelect();
   if (roll < 2 / 3) return generateReadingComprehension();
   return generateInstruction();
 }
-
 function normalize(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
-
 export function validateResponse(response: string, expectedAnswer: string): { valid: boolean; normalized: string | null } {
   if (!response || !expectedAnswer) return { valid: false, normalized: null };
   const normalized = normalize(response);

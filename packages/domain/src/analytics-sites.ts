@@ -1,5 +1,4 @@
 export const DEFAULT_UMAMI_URL = "https://analyze.bingzi.online";
-
 export interface AnalyticsConfig {
   url: string;
   websiteId: string;
@@ -7,15 +6,12 @@ export interface AnalyticsConfig {
   trackerEnabled: boolean;
   recorderEnabled: boolean;
 }
-
 const LIMITS = {
   url: 300,
   websiteId: 64,
   apiKey: 500,
 } as const;
-
 const WEBSITE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function normalizeAnalyticsConfig(input: AnalyticsConfig, strict = true): AnalyticsConfig {
   return {
     url: normalizeUmamiUrl(input.url, strict),
@@ -25,19 +21,15 @@ export function normalizeAnalyticsConfig(input: AnalyticsConfig, strict = true):
     recorderEnabled: Boolean(input.recorderEnabled),
   };
 }
-
 export function umamiConfigured(config: AnalyticsConfig): boolean {
   return Boolean(config.url && config.websiteId && config.apiKey);
 }
-
 export function umamiTrackerReady(config: AnalyticsConfig): boolean {
   return Boolean(config.trackerEnabled && config.url && config.websiteId);
 }
-
 export function umamiRecorderReady(config: AnalyticsConfig): boolean {
   return umamiTrackerReady(config) && config.recorderEnabled;
 }
-
 function normalizeUmamiUrl(value: string, strict: boolean): string {
   const text = value.trim().replace(/\/+$/, "");
   if (!text) return DEFAULT_UMAMI_URL;
@@ -53,7 +45,6 @@ function normalizeUmamiUrl(value: string, strict: boolean): string {
     throw new Error("Umami 地址无效");
   }
 }
-
 function normalizeWebsiteId(value: string, strict: boolean): string {
   const text = value.trim().toLowerCase();
   if (!text) return "";
@@ -63,7 +54,6 @@ function normalizeWebsiteId(value: string, strict: boolean): string {
   }
   return text;
 }
-
 function bounded(value: string, max: number, label: string): string {
   const text = value.trim();
   if (text.length > max) throw new Error(`${label}过长`);

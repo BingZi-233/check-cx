@@ -1,35 +1,11 @@
 import { eq } from "drizzle-orm";
-import {
-  clampConcurrency,
-  clampOfficialIntervalSeconds,
-  clampPollIntervalSeconds,
-  clampRetentionDays,
-  DEFAULT_CONCURRENCY,
-  DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS,
-  DEFAULT_POLL_INTERVAL_SECONDS,
-  DEFAULT_RETENTION_DAYS,
-  DEFAULT_UMAMI_URL,
-  normalizeAnalyticsConfig,
-  type AnalyticsConfig,
-} from "@check-cx/domain";
+import { clampConcurrency, clampOfficialIntervalSeconds, clampPollIntervalSeconds, clampRetentionDays, DEFAULT_CONCURRENCY, DEFAULT_OFFICIAL_STATUS_INTERVAL_SECONDS, DEFAULT_POLL_INTERVAL_SECONDS, DEFAULT_RETENTION_DAYS, DEFAULT_UMAMI_URL, normalizeAnalyticsConfig, type AnalyticsConfig } from "@check-cx/domain";
 import { getDb } from "./client.ts";
 import { runtimeSettings } from "./schema.ts";
-
 export interface RuntimeSettings extends AnalyticsConfig {
-  pollIntervalSeconds: number;
-  concurrency: number;
-  retentionDays: number;
-  officialStatusIntervalSeconds: number;
+  pollIntervalSeconds: number; concurrency: number; retentionDays: number; officialStatusIntervalSeconds: number;
 }
-
-const emptyAnalytics = (): AnalyticsConfig => ({
-  url: DEFAULT_UMAMI_URL,
-  websiteId: "",
-  apiKey: "",
-  trackerEnabled: true,
-  recorderEnabled: false,
-});
-
+const emptyAnalytics = (): AnalyticsConfig => ({ url: DEFAULT_UMAMI_URL, websiteId: "", apiKey: "", trackerEnabled: true, recorderEnabled: false });
 function runtimeValues(input: Pick<RuntimeSettings, "pollIntervalSeconds" | "concurrency" | "retentionDays" | "officialStatusIntervalSeconds">) {
   return {
     pollIntervalSeconds: clampPollIntervalSeconds(input.pollIntervalSeconds),
@@ -38,7 +14,6 @@ function runtimeValues(input: Pick<RuntimeSettings, "pollIntervalSeconds" | "con
     officialStatusIntervalSeconds: clampOfficialIntervalSeconds(input.officialStatusIntervalSeconds),
   };
 }
-
 function fromEnv(): RuntimeSettings {
   return {
     ...runtimeValues({
@@ -50,36 +25,16 @@ function fromEnv(): RuntimeSettings {
     ...normalizeAnalyticsConfig(emptyAnalytics(), false),
   };
 }
-
 export async function getRuntimeSettings(): Promise<RuntimeSettings> {
-  const rows = await getDb().select().from(runtimeSettings).where(eq(runtimeSettings.id, 1)).limit(1);
-  const row = rows[0];
+  const row = (await getDb().select().from(runtimeSettings).where(eq(runtimeSettings.id, 1)).limit(1))[0];
   if (!row) return fromEnv();
   return {
     ...runtimeValues(row),
-    ...normalizeAnalyticsConfig({
-      url: row.umamiUrl,
-      websiteId: row.umamiWebsiteId,
-      apiKey: row.umamiApiKey,
-      trackerEnabled: row.umamiTrackerEnabled,
-      recorderEnabled: row.umamiRecorderEnabled,
-    }, false),
+    ...normalizeAnalyticsConfig({ url: row.umamiUrl, websiteId: row.umamiWebsiteId, apiKey: row.umamiApiKey, trackerEnabled: row.umamiTrackerEnabled, recorderEnabled: row.umamiRecorderEnabled }, false),
   };
 }
-
 export async function saveRuntimeSettings(next: RuntimeSettings): Promise<void> {
   const analytics = normalizeAnalyticsConfig(next);
-  const value = {
-    ...runtimeValues(next),
-    umamiUrl: analytics.url,
-    umamiWebsiteId: analytics.websiteId,
-    umamiApiKey: analytics.apiKey,
-    umamiTrackerEnabled: analytics.trackerEnabled,
-    umamiRecorderEnabled: analytics.recorderEnabled,
-    updatedAt: new Date(),
-  };
-  await getDb()
-    .insert(runtimeSettings)
-    .values({ id: 1, ...value })
-    .onConflictDoUpdate({ target: runtimeSettings.id, set: value });
+  const value = { ...runtimeValues(next), umamiUrl: analytics.url, umamiWebsiteId: analytics.websiteId, umamiApiKey: analytics.apiKey, umamiTrackerEnabled: analytics.trackerEnabled, umamiRecorderEnabled: analytics.recorderEnabled, updatedAt: new Date() };
+  await getDb().insert(runtimeSettings).values({ id: 1, ...value }).onConflictDoUpdate({ target: runtimeSettings.id, set: value });
 }
