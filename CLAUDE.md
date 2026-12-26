@@ -11,7 +11,7 @@ Check CX 是 AI 模型 API 健康监控。公开面板和管理后台在 `apps/w
 - `pnpm lint`
 - `pnpm test`
 - `pnpm build`
-- `docker compose up -d --build`
+- `docker compose pull && docker compose up -d`
 
 ## 环境
 

@@ -1,0 +1,15 @@
+services:
+  migrate:
+    build:
+      context: .
+      target: migrate
+
+  web:
+    build:
+      context: .
+      target: web
+
+  worker:
+    build:
+      context: .
+      target: worker
