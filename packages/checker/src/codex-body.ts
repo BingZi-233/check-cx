@@ -1,5 +1,14 @@
+/** 探活输出上限。Claude thinking 预算最低 1024，再低会把答案挤掉。 */
+export const PROBE_MAX_OUTPUT_TOKENS = 1024;
 /** Codex Responses 正文。模板 input 是对话之前的前缀，探活只在后面追加用户消息。 */
 export function requestBody(
+  sdkBody: Record<string, unknown>,
+  metadata: Record<string, unknown> | null,
+  pathname: string,
+): Record<string, unknown> {
+  return capProbeOutput(mergeRequestBody(sdkBody, metadata, pathname), pathname);
+}
+function mergeRequestBody(
   sdkBody: Record<string, unknown>,
   metadata: Record<string, unknown> | null,
   pathname: string,
@@ -14,6 +23,15 @@ export function requestBody(
     return { ...sdkBody, ...chat };
   }
   return { ...sdkBody, ...metadata };
+}
+function capProbeOutput(body: Record<string, unknown>, pathname: string): Record<string, unknown> {
+  const next = { ...body };
+  if (pathname.endsWith("/responses")) next.max_output_tokens = PROBE_MAX_OUTPUT_TOKENS;
+  else next.max_tokens = PROBE_MAX_OUTPUT_TOKENS;
+  if ("max_completion_tokens" in next) next.max_completion_tokens = PROBE_MAX_OUTPUT_TOKENS;
+  if ("max_output_tokens" in body && !pathname.endsWith("/responses")) next.max_output_tokens = PROBE_MAX_OUTPUT_TOKENS;
+  if (isRecord(next.generationConfig)) next.generationConfig = { ...next.generationConfig, maxOutputTokens: PROBE_MAX_OUTPUT_TOKENS };
+  return next;
 }
 const RESPONSES_ONLY = new Set([
   "input",

@@ -1,11 +1,11 @@
-/** 探活用户消息。询问库每次抽一条日常问法，答案仍是一个词。 */
+/** 探活用户消息。询问库每次抽一条英文日常问法，答案仍是一个词。 */
 export type ChallengeCategory = "category_select" | "reading_comprehension" | "instruction_following";
 export interface Challenge {
   prompt: string;
   expectedAnswer: string;
   category: ChallengeCategory;
 }
-const MAX_ANSWER_TOKENS = 6;
+const MAX_ANSWER_TOKENS = 8;
 const CATEGORY_BANK: Record<string, string[]> = {
   animal: ["cat", "dog", "tiger", "horse", "rabbit", "eagle", "dolphin", "wolf", "lion", "zebra", "camel", "shark", "whale", "panda", "sheep", "goat"],
   fruit: ["apple", "banana", "grape", "mango", "peach", "lemon", "cherry", "pear", "plum", "kiwi", "melon", "olive", "lime", "apricot", "coconut", "papaya", "fig", "guava", "orange", "berry"],
@@ -38,54 +38,32 @@ const COMP_COLORS = ["brown", "gray", "golden", "spotted", "striped", "pale", "d
 const COMP_ANIMALS = ["fox", "owl", "bear", "deer", "frog", "crow", "otter", "lynx", "hare", "moose", "bison", "yak", "boar", "hawk", "dove", "mule", "stoat", "badger", "beaver", "weasel", "puma", "koala", "llama", "rhino"];
 const COMP_ACTIONS = ["slept", "jumped", "rested", "waited", "played", "hid", "stared", "wandered", "crawled", "climbed", "swam", "ran", "sat", "stood", "watched", "listened", "sniffed", "grazed", "paced", "dozed"];
 const COMP_PLACES = ["river", "mountain", "garden", "market", "forest", "lake", "bridge", "castle", "pond", "cave", "beach", "cliff", "harbor", "meadow", "valley", "island", "desert", "canyon", "marsh", "swamp", "pier", "dock", "yard", "plaza"];
-const CLOSERS = [
-  "Don't use any tools. Answer with that single word and nothing else.",
-  "No tool calls and no explanation — just the one word.",
-  "Skip tools and reply with only the word.",
-  "Plain text, one word. Don't run anything.",
-  "I need the bare word in the reply, not a tool call.",
-  "Don't call tools or add a sentence. Only the word.",
-  "Text only, one word, no markdown and no tools.",
-  "Answer in the message itself with the word alone.",
-  "No functions, no prose. The word by itself is enough.",
-  "Just type the word. Please don't open a tool.",
-  "Keep it to the one word and don't run code.",
-  "One token in the reply. Skip every tool.",
-  "Don't search or edit anything. Only that word.",
-  "Reply in text with the word and then stop.",
-  "I can only paste a single word, so don't add more and don't use tools.",
-  "The next line should be the word alone, with no tool call.",
-];
 type Fact = { animal: string; color: string; action: string; place: string };
-const CATEGORY_FRAMES: Array<(label: string, options: string[]) => string> = [
-  (label, options) => `Hey, I'm tagging a list and lost track. Which one is ${label}? ${options.join(", ")}`,
-  (label, options) => `Quick favor — pull ${label} out of these: ${options.join(" / ")}`,
-  (label, options) => `I'm filling a field that has to be ${label}. The candidates got jumbled: ${sentence(options)}`,
-  (label, options) => `Can you spot ${label} in here?\n${bullets(options)}`,
-  (label, options) => `Sorting a few words for a caption. I should keep ${label}: ${options.join(", ")}`,
-  (label, options) => `Which word is ${label}? ${sentence(options)}`,
-  (label, options) => `Need ${label} from this list:\n${bullets(options)}`,
-  (label, options) => `One of these is ${label}, and that's the one I want: ${options.join(", ")}`,
-  (label, options) => `Building a dropdown. The saved value has to be ${label}. Choices are ${options.join(" / ")}`,
-  (label, options) => `Helping my kid with a worksheet. Circle ${label}: ${sentence(options)}`,
-  (label, options) => `Writing alt text. The icon is ${label}. The words I have are ${options.join(", ")}`,
-  (label, options) => `The commit scope has to be ${label}. Pick from ${options.join(" / ")}`,
-  (label, options) => `This sticker pack got mixed up. Which sticker is ${label}?\n${bullets(options)}`,
-  (label, options) => `A menu filter wants ${label}. Here are the tokens: ${options.join(", ")}`,
-  (label, options) => `I'm labeling photos. Point me at ${label}: ${sentence(options)}`,
-  (label, options) => `My status can be one of these, and I want ${label}: ${options.join(" / ")}`,
-  (label, options) => `Import column got scrambled. The cell should be ${label}: ${sentence(options)}`,
-  (label, options) => `Which of these belongs as ${label}?\n${numbered(options)}`,
-  (label, options) => `Placeholder for a form. Show ${label} from this set: ${options.join("; ")}`,
-  (label, options) => `Cleaning tags on a post. Leave the one that is ${label}: ${options.join(", ")}`,
-  (label, options) => `Voice form, so keep it short. Which item is ${label}?\n${bullets(options)}`,
-  (label, options) => `A friend sent this jumble and asked for ${label}: ${sentence(options)}`,
-  (label, options) => `Shop filter. I only want ${label}. I see ${options.join(" / ")}`,
-  (label, options) => `Naming a section. It has to be ${label}, chosen from ${options.join(", ")}`,
-  (label, options) => `Flashcard says "${label}". Which of these matches?\n${numbered(options)}`,
-  (label, options) => `Searching an icon set for ${label}. Results were ${options.join("; ")}`,
-  (label, options) => `Spreadsheet column is "${label}". Which cell is right? ${sentence(options)}`,
-  (label, options) => `I'm making a quiz and the clue is ${label}. The choices are ${options.join(", ")}`,
+const CATEGORY_FRAMES: Array<(correct: string, category: string) => string> = [
+  (correct, category) => `I'm writing a grocery list. The ${category} I bought is ${correct}. What word should I put on that line?`,
+  (correct, category) => `Can you remind me of the ${category} from my note? I wrote ${correct}.`,
+  (correct, category) => `I need the ${category} name for a label. The one I chose is ${correct}. Which word is that?`,
+  (correct, category) => `My shopping note says the ${category} is ${correct}. What did I write?`,
+  (correct, category) => `I'm filling a form field for ${category}. The value I saved is ${correct}. What goes in the field?`,
+  (correct, category) => `Quick reminder from this morning: the ${category} on my list is ${correct}. Which word was that?`,
+  (correct, category) => `I'm labeling a photo of ${article(category)} ${category}. The caption I want is ${correct}. What should the caption say?`,
+  (correct, category) => `The ${category} I picked for dinner is ${correct}. Can you tell me that word again?`,
+  (correct, category) => `I jotted one ${category} in my notebook: ${correct}. What word did I jot?`,
+  (correct, category) => `For the ${category} column, I entered ${correct}. Which word did I enter?`,
+  (correct, category) => `I'm packing and the ${category} I set aside is ${correct}. What did I set aside?`,
+  (correct, category) => `My kid asked me to remember ${article(category)} ${category}. I wrote ${correct} on a sticky note. What does the note say?`,
+  (correct, category) => `The recipe card lists one ${category}, ${correct}. Which word is on the card?`,
+  (correct, category) => `I told a friend the ${category} I meant was ${correct}. What word did I tell them?`,
+  (correct, category) => `On the whiteboard I wrote the ${category} ${correct}. What word is on the board?`,
+  (correct, category) => `I'm updating a shared list. The ${category} line should stay ${correct}. Which word stays?`,
+  (correct, category) => `The ${category} I mentioned in the chat was ${correct}. Can you repeat that word?`,
+  (correct, category) => `I saved ${article(category)} ${category} in my phone as ${correct}. What did I save?`,
+  (correct, category) => `For today's ${category}, I settled on ${correct}. Which word did I settle on?`,
+  (correct, category) => `The note by the fridge says ${category}: ${correct}. What word follows the colon?`,
+  (correct, category) => `I'm checking my list before I leave. The ${category} I need is ${correct}. What word do I need?`,
+  (correct, category) => `I circled one ${category} in the catalog, ${correct}. Which word did I circle?`,
+  (correct, category) => `My calendar note for the ${category} just says ${correct}. What does it say?`,
+  (correct, category) => `I asked the shop for ${article(category)} ${category} and wrote ${correct} on the slip. What word is on the slip?`,
 ];
 const STORY_OPENERS = [
   "Can you check this note I scribbled?",
@@ -93,25 +71,25 @@ const STORY_OPENERS = [
   "From the lines I wrote down earlier:",
   "Looking at this scratchpad:",
   "I pasted a few observations below.",
-  "Weird request, but I need one fact from this log.",
   "Before I forget, can you pull one detail out of this?",
   "I took these notes on a walk:",
-  "This is the scene so far. I only need one word back.",
+  "This is the scene so far.",
   "Reading my own draft and I lost a detail.",
   "Can you look at this scrap and answer?",
-  "Notes from today, nothing fancy:",
+  "Notes from today:",
   "I wrote this down fast. One question after it.",
   "Here is the bit I want checked:",
   "Small favor while I edit this paragraph.",
   "From a description I am cleaning up:",
+  "I copied this from my notebook:",
 ];
 const FACT_STYLES: Array<(fact: Fact) => string> = [
   (fact) => `The ${fact.color} ${fact.animal} ${fact.action} near the ${fact.place}.`,
-  (fact) => `A ${fact.animal} was by the ${fact.place}. It was ${fact.color}, and it ${fact.action}.`,
+  (fact) => `${article(fact.animal) === "an" ? "An" : "A"} ${fact.animal} was by the ${fact.place}. It was ${fact.color}, and it ${fact.action}.`,
   (fact) => `${fact.animal}: ${fact.color}, ${fact.action}, near the ${fact.place}.`,
-  (fact) => `Near the ${fact.place}, a ${fact.color} ${fact.animal} ${fact.action}.`,
-  (fact) => `I saw a ${fact.animal} at the ${fact.place}. It looked ${fact.color} and it ${fact.action}.`,
-  (fact) => `By the ${fact.place}: a ${fact.color} ${fact.animal} that ${fact.action}.`,
+  (fact) => `Near the ${fact.place}, ${article(fact.color)} ${fact.color} ${fact.animal} ${fact.action}.`,
+  (fact) => `I saw ${article(fact.animal)} ${fact.animal} at the ${fact.place}. It looked ${fact.color} and it ${fact.action}.`,
+  (fact) => `By the ${fact.place}: ${article(fact.color)} ${fact.color} ${fact.animal} that ${fact.action}.`,
   (fact) => `One ${fact.color} ${fact.animal} ${fact.action} beside the ${fact.place}.`,
   (fact) => `The ${fact.animal} near the ${fact.place} was ${fact.color}. It ${fact.action}.`,
 ];
@@ -131,37 +109,37 @@ const PLACE_ASKS = [
   (animal: string) => `what place had the ${animal}`,
   (animal: string) => `which spot was the ${animal} at`,
 ];
-const INSTRUCTION_FRAMES: Array<(correct: string, rejectedA: string, rejectedB: string) => string> = [
-  (correct, rejectedA, rejectedB) => `I'm naming a cache key. Not ${rejectedA} and not ${rejectedB} — call it ${correct}. What should the key be?`,
-  (correct, rejectedA, rejectedB) => `The badge should say ${correct}. We already rejected ${rejectedA} and ${rejectedB}. What text goes on the badge?`,
-  (correct, rejectedA, rejectedB) => `Please name the branch ${correct}. ${rejectedA} and ${rejectedB} were the other ideas, and I don't want those. What is the branch name?`,
-  (correct, rejectedA, rejectedB) => `I settled on ${correct} for the label, instead of ${rejectedA} or ${rejectedB}. Which label did I settle on?`,
-  (correct, rejectedA, rejectedB) => `For the config value, use ${correct}. Leave out ${rejectedA} and ${rejectedB}. What value should I write?`,
-  (correct, rejectedA, rejectedB) => `The filename stem is ${correct}, not ${rejectedA} or ${rejectedB}. What stem did I pick?`,
-  (correct, rejectedA, rejectedB) => `Channel name: go with ${correct}. Drop ${rejectedA} and ${rejectedB}. Which channel name did I pick?`,
-  (correct, rejectedA, rejectedB) => `The cookie should be named ${correct}. Please ignore ${rejectedA} and ${rejectedB}. What is the cookie name?`,
-  (correct, rejectedA, rejectedB) => `The queue is ${correct}. ${rejectedA} and ${rejectedB} lost. What did I name the queue?`,
-  (correct, rejectedA, rejectedB) => `Use ${correct} as the topic. Not ${rejectedA}, not ${rejectedB}. Which topic should I publish to?`,
-  (correct, rejectedA, rejectedB) => `The variable name is ${correct}. I discarded ${rejectedA} and ${rejectedB}. What should the variable be called?`,
-  (correct, rejectedA, rejectedB) => `Status text will be ${correct}, rather than ${rejectedA} or ${rejectedB}. What status text did I choose?`,
-  (correct, rejectedA, rejectedB) => `Commit scope is ${correct}. Skip ${rejectedA} and ${rejectedB}. Which scope goes on the commit?`,
-  (correct, rejectedA, rejectedB) => `Package name: ${correct}. The rejected ones were ${rejectedA} and ${rejectedB}. What is the package name?`,
-  (correct, rejectedA, rejectedB) => `The bucket should be called ${correct}, not ${rejectedA} or ${rejectedB}. What bucket name did I choose?`,
-  (correct, rejectedA, rejectedB) => `The header value is ${correct}. Don't take ${rejectedA} or ${rejectedB}. Which value belongs in the header?`,
-  (correct, rejectedA, rejectedB) => `The role name I'm saving is ${correct}. ${rejectedA} and ${rejectedB} are wrong. What role name am I saving?`,
-  (correct, rejectedA, rejectedB) => `Tag this release ${correct}. Not ${rejectedA}, not ${rejectedB}. What tag should I use?`,
-  (correct, rejectedA, rejectedB) => `Milestone title: ${correct}. We crossed off ${rejectedA} and ${rejectedB}. What is the milestone title?`,
-  (correct, rejectedA, rejectedB) => `The shortcut name is ${correct}. Ignore ${rejectedA} and ${rejectedB}. What should the shortcut be called?`,
-  (correct, rejectedA, rejectedB) => `The playlist title I want is ${correct}, instead of ${rejectedA} or ${rejectedB}. Which title did I want?`,
-  (correct, rejectedA, rejectedB) => `Name the folder ${correct}. ${rejectedA} and ${rejectedB} were typos. What is the folder name?`,
-  (correct, rejectedA, rejectedB) => `Hostname label: ${correct}. Reject ${rejectedA} and ${rejectedB}. Which label goes on the host?`,
-  (correct, rejectedA, rejectedB) => `The migration name will be ${correct}, not ${rejectedA} or ${rejectedB}. What migration name should I use?`,
-  (correct, rejectedA, rejectedB) => `The feature flag is ${correct}. Drop ${rejectedA} and ${rejectedB}. What is the flag name?`,
-  (correct, rejectedA, rejectedB) => `The CSS class should be ${correct}. Not ${rejectedA} and not ${rejectedB}. Which class did I decide on?`,
-  (correct, rejectedA, rejectedB) => `The dataset is named ${correct}. ${rejectedA} and ${rejectedB} are the ones I deleted. What is the dataset name?`,
-  (correct, rejectedA, rejectedB) => `Webhook name: ${correct}. Please don't pick ${rejectedA} or ${rejectedB}. What webhook name am I using?`,
-  (correct, rejectedA, rejectedB) => `Call the script ${correct}. ${rejectedA} and ${rejectedB} are leftovers. What should the script be called?`,
-  (correct, rejectedA, rejectedB) => `The button label is ${correct}, not ${rejectedA} or ${rejectedB}. What does the button say?`,
+const INSTRUCTION_FRAMES: Array<(correct: string) => string> = [
+  (correct) => `I'm naming a cache key. I already chose ${correct}. What should the key be?`,
+  (correct) => `The badge should say ${correct}. What text goes on the badge?`,
+  (correct) => `Please use ${correct} as the branch name. What is the branch name?`,
+  (correct) => `I settled on ${correct} for the label. Which label did I settle on?`,
+  (correct) => `For the config value, use ${correct}. What value should I write?`,
+  (correct) => `The filename stem is ${correct}. What stem did I pick?`,
+  (correct) => `Channel name: go with ${correct}. Which channel name did I pick?`,
+  (correct) => `The cookie should be named ${correct}. What is the cookie name?`,
+  (correct) => `The queue is ${correct}. What did I name the queue?`,
+  (correct) => `Use ${correct} as the topic. Which topic should I publish to?`,
+  (correct) => `The variable name is ${correct}. What should the variable be called?`,
+  (correct) => `Status text will be ${correct}. What status text did I choose?`,
+  (correct) => `Commit scope is ${correct}. Which scope goes on the commit?`,
+  (correct) => `Package name: ${correct}. What is the package name?`,
+  (correct) => `The bucket should be called ${correct}. What bucket name did I choose?`,
+  (correct) => `The header value is ${correct}. Which value belongs in the header?`,
+  (correct) => `The role name I'm saving is ${correct}. What role name am I saving?`,
+  (correct) => `Tag this release ${correct}. What tag should I use?`,
+  (correct) => `Milestone title: ${correct}. What is the milestone title?`,
+  (correct) => `The shortcut name is ${correct}. What should the shortcut be called?`,
+  (correct) => `The playlist title I want is ${correct}. Which title did I want?`,
+  (correct) => `Name the folder ${correct}. What is the folder name?`,
+  (correct) => `Hostname label: ${correct}. Which label goes on the host?`,
+  (correct) => `The migration name will be ${correct}. What migration name should I use?`,
+  (correct) => `The feature flag is ${correct}. What is the flag name?`,
+  (correct) => `The CSS class should be ${correct}. Which class did I decide on?`,
+  (correct) => `The dataset is named ${correct}. What is the dataset name?`,
+  (correct) => `Webhook name: ${correct}. What webhook name am I using?`,
+  (correct) => `Call the script ${correct}. What should the script be called?`,
+  (correct) => `The button label is ${correct}. What does the button say?`,
 ];
 function assertDistinct(groups: string[][]): void {
   const seen = new Map<string, number>();
@@ -184,7 +162,6 @@ export function probeLibraryCounts(): {
   storyOpeners: number;
   factStyles: number;
   questionFrames: number;
-  closers: number;
   readingWords: number;
 } {
   return {
@@ -195,9 +172,11 @@ export function probeLibraryCounts(): {
     storyOpeners: STORY_OPENERS.length,
     factStyles: FACT_STYLES.length,
     questionFrames: COLOR_ASKS.length + PLACE_ASKS.length,
-    closers: CLOSERS.length,
     readingWords: COMP_COLORS.length + COMP_ANIMALS.length + COMP_ACTIONS.length + COMP_PLACES.length,
   };
+}
+function article(word: string): string {
+  return "aeiou".includes(word[0] ?? "") ? "an" : "a";
 }
 function pick<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
@@ -210,38 +189,10 @@ function sample<T>(items: readonly T[], count: number): T[] {
   }
   return result;
 }
-function shuffle<T>(items: T[]): T[] {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swap = Math.floor(Math.random() * (index + 1));
-    [result[index], result[swap]] = [result[swap], result[index]];
-  }
-  return result;
-}
-function article(word: string): string {
-  return "aeiou".includes(word[0] ?? "") ? "an" : "a";
-}
-function sentence(options: string[]): string {
-  if (options.length < 2) return options.join("");
-  return `${options.slice(0, -1).join(", ")}, or ${options[options.length - 1]}`;
-}
-function bullets(options: string[]): string {
-  return options.map((word) => `- ${word}`).join("\n");
-}
-function numbered(options: string[]): string {
-  return options.map((word, index) => `${index + 1}. ${word}`).join("\n");
-}
-function finish(text: string): string {
-  return `${text}\n\n${pick(CLOSERS)}`;
-}
 function generateCategorySelect(): Challenge {
-  const categories = Object.keys(CATEGORY_BANK);
-  const targetCategory = pick(categories);
-  const correct = pick(CATEGORY_BANK[targetCategory]);
-  const others = categories.filter((category) => category !== targetCategory).flatMap((category) => CATEGORY_BANK[category]);
-  const options = shuffle([correct, ...sample(others, 5)]);
-  const label = `${article(targetCategory)} ${targetCategory}`;
-  return { prompt: finish(pick(CATEGORY_FRAMES)(label, options)), expectedAnswer: correct, category: "category_select" };
+  const category = pick(Object.keys(CATEGORY_BANK));
+  const correct = pick(CATEGORY_BANK[category]);
+  return { prompt: pick(CATEGORY_FRAMES)(correct, category), expectedAnswer: correct, category: "category_select" };
 }
 function generateReadingComprehension(): Challenge {
   const count = 4 + Math.floor(Math.random() * 3);
@@ -259,16 +210,16 @@ function generateReadingComprehension(): Challenge {
   const opener = pick(STORY_OPENERS);
   const asked = question.charAt(0).toUpperCase() + question.slice(1);
   return {
-    prompt: finish(`${opener}\n\n${note}\n\n${asked}?`),
+    prompt: `${opener}\n\n${note}\n\n${asked}?`,
     expectedAnswer: colorQuestion ? target.color : target.place,
     category: "reading_comprehension",
   };
 }
 function generateInstruction(): Challenge {
   const pool = Object.values(CATEGORY_BANK).flat();
-  const [correct, rejectedA, rejectedB] = sample(pool, 3);
+  const correct = pick(pool);
   return {
-    prompt: finish(pick(INSTRUCTION_FRAMES)(correct, rejectedA, rejectedB)),
+    prompt: pick(INSTRUCTION_FRAMES)(correct),
     expectedAnswer: correct,
     category: "instruction_following",
   };
@@ -282,12 +233,13 @@ export function generateChallenge(): Challenge {
 function normalize(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
-export function validateResponse(response: string, expectedAnswer: string): { valid: boolean; normalized: string | null } {
+export function validateResponse(response: string, expectedAnswer: string, prompt = ""): { valid: boolean; normalized: string | null } {
   if (!response || !expectedAnswer) return { valid: false, normalized: null };
   const normalized = normalize(response);
   if (!normalized) return { valid: false, normalized: null };
   const expected = normalize(expectedAnswer);
   const tokens = normalized.split(" ");
   const display = normalized.length > 80 ? `${normalized.slice(0, 80)}…` : normalized;
-  return { valid: tokens.length <= MAX_ANSWER_TOKENS && tokens.some((token) => token === expected), normalized: display };
+  const copied = Boolean(prompt) && normalized !== expected && normalize(prompt).includes(normalized);
+  return { valid: !copied && tokens.length <= MAX_ANSWER_TOKENS && tokens.some((token) => token === expected), normalized: display };
 }

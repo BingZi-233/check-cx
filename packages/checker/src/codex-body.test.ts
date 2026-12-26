@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { requestBody } from "./codex-body.ts";
+import { PROBE_MAX_OUTPUT_TOKENS, requestBody } from "./codex-body.ts";
 const metadata = {
   model: "gpt-6.2-sol",
   stream: true,
@@ -40,8 +40,9 @@ test("responses checks replace the SDK body with the Codex envelope", () => {
     "prompt_cache_key",
     "text",
     "client_metadata",
+    "max_output_tokens",
   ]);
-  assert.equal(body.max_output_tokens, undefined);
+  assert.equal(body.max_output_tokens, PROBE_MAX_OUTPUT_TOKENS);
   assert.equal(body.temperature, undefined);
   const input = body.input as Array<Record<string, unknown>>;
   assert.equal(input.length, 3);
@@ -83,7 +84,7 @@ test("anthropic messages keep the probe message and take Claude Code metadata", 
   );
   assert.equal(body.model, "claude-opus-5-5");
   assert.deepEqual(body.messages, [{ role: "user", content: "A: banana" }]);
-  assert.equal(body.max_tokens, 128000);
+  assert.equal(body.max_tokens, PROBE_MAX_OUTPUT_TOKENS);
   assert.deepEqual(body.thinking, { type: "adaptive" });
   assert.equal((body.tools as Array<{ name: string }>)[0]?.name, "Bash");
 });
