@@ -8,7 +8,7 @@ import { Wordmark } from "@/components/status/wordmark";
 import type { SiteBrand } from "@/lib/brand";
 import { ADMIN_NAV_GROUPS } from "@/components/admin/meta";
 import { RecordSheet } from "@/components/admin/record-sheet";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,8 @@ const reduceMotion = `@media (prefers-reduced-motion: reduce) {
   }
 }`;
 export type AdminNavItem = { id: keyof typeof ICONS; label: string; count: number | null };
-export function AdminShell({ email, section, sectionLabel, items, brand, create, actions, children }: {
-  email: string; section: string; sectionLabel: string; items: AdminNavItem[]; brand: SiteBrand; actions?: ReactNode;
+export function AdminShell({ email, image = null, section, sectionLabel, items, brand, create, actions, children }: {
+  email: string; image?: string | null; section: string; sectionLabel: string; items: AdminNavItem[]; brand: SiteBrand; actions?: ReactNode;
   create: { title: string; description: string; op: string; trigger: string; wide?: boolean | "json"; fields: ReactNode } | null;
   children: ReactNode;
 }) {
@@ -71,7 +71,7 @@ export function AdminShell({ email, section, sectionLabel, items, brand, create,
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <SidebarMenuButton size="lg" className="h-auto min-h-12 items-center py-2" tooltip={email} aria-label="账号菜单">
-                      <Avatar size="sm" className="shrink-0"><AvatarFallback className="font-mono">{initial}</AvatarFallback></Avatar>
+                      <Avatar size="sm" className="shrink-0">{image ? <AvatarImage src={image} alt="" /> : null}<AvatarFallback className="font-mono">{initial}</AvatarFallback></Avatar>
                       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center text-left leading-tight group-data-[collapsible=icon]:hidden">
                         <span className="truncate" title={email}>{email}</span>
                         <span className="mt-1 flex min-w-0 items-center gap-1"><Badge variant="outline">管理员</Badge></span>
@@ -83,8 +83,8 @@ export function AdminShell({ email, section, sectionLabel, items, brand, create,
                       <DropdownMenuItem asChild><Link href="/"><HugeiconsIcon icon={DashboardBrowsingIcon} strokeWidth={2} />查看状态面板</Link></DropdownMenuItem>
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator />
-                    <form action="/admin/sign-out" method="post">
-                      <DropdownMenuItem asChild><button type="submit"><HugeiconsIcon icon={Logout01Icon} strokeWidth={2} />退出</button></DropdownMenuItem>
+                    <form action="/admin/sign-out" method="post" className="w-full">
+                      <DropdownMenuItem asChild className="w-full"><button type="submit" className="w-full"><HugeiconsIcon icon={Logout01Icon} strokeWidth={2} />退出</button></DropdownMenuItem>
                     </form>
                   </DropdownMenuContent>
                 </DropdownMenu>

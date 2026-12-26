@@ -11,8 +11,8 @@ import { readSite } from "@/lib/site";
 import { ADMIN_NAV_GROUPS, isAdminSection, maskKey, sectionMeta, type AdminSectionId } from "@/components/admin/meta";
 import { AdminShell, type AdminNavItem } from "@/components/admin/shell";
 import { TemplateHeaderActions } from "@/components/admin/template-transfer";
-export async function AdminScreen({ actor, section, saved, error, keep = "", visitPeriod }: {
-  actor: Actor; section: string; saved?: string; error?: string; keep?: string; visitPeriod?: string;
+export async function AdminScreen({ actor, image = null, section, saved, error, keep = "", visitPeriod }: {
+  actor: Actor; image?: string | null; section: string; saved?: string; error?: string; keep?: string; visitPeriod?: string;
 }) {
   const current: AdminSectionId = isAdminSection(section) ? section : "configs";
   const meta = sectionMeta(current);
@@ -44,7 +44,7 @@ export async function AdminScreen({ actor, section, saved, error, keep = "", vis
   return (
     <>
       <AdminFeedback saved={saved} error={error} keep={keep} />
-      <AdminShell email={actor.email} section={current} sectionLabel={meta.label} items={items} brand={site.brand}
+      <AdminShell email={actor.email} image={image} section={current} sectionLabel={meta.label} items={items} brand={site.brand}
         actions={allowed && current === "templates" ? <TemplateHeaderActions /> : null}
         create={allowed && meta.create ? { title: meta.createTitle, description: meta.createDescription, op: meta.saveOp, trigger: meta.create, wide: current === "templates" ? "json" : current === "configs", fields: createFields(current, templateChoices, actor.groupName) } : null}>
         {allowed ? (
