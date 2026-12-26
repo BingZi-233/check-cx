@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/admin/submit-button";
 import { VisitPanel } from "@/components/admin/visits";
 import { loadVisitReport } from "@/lib/umami-analytics";
 import { readSite } from "@/lib/site";
-import { isAdminSection, maskKey, sectionMeta, type AdminSectionId } from "@/components/admin/meta";
+import { ADMIN_NAV_GROUPS, isAdminSection, maskKey, sectionMeta, type AdminSectionId } from "@/components/admin/meta";
 import { AdminShell, type AdminNavItem } from "@/components/admin/shell";
 import { TemplateHeaderActions } from "@/components/admin/template-transfer";
 export async function AdminScreen({ actor, section, saved, error, keep = "", visitPeriod }: {
@@ -38,7 +38,7 @@ export async function AdminScreen({ actor, section, saved, error, keep = "", vis
     configs: visibleConnections.length, templates: templates.length, groups: groups.length, notifications: notifications.length,
     users: users.length, visits: null, site: null, settings: null,
   };
-  const items: AdminNavItem[] = (admin ? (["configs", "templates", "groups", "notifications", "visits", "users", "site", "settings"] as const) : ([] as const)).map((id) => ({
+  const items: AdminNavItem[] = (admin ? ADMIN_NAV_GROUPS.flatMap((group) => group.sections) : []).map((id) => ({
     id, label: sectionMeta(id).label, count: counts[id],
   }));
   return (

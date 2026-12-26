@@ -10,6 +10,21 @@ export const ADMIN_SECTIONS = [
   { id: "settings", label: "运行设置", description: "检查间隔、并发、保留时间，以及 Umami 跟踪代码和记录器代码。保存后以这里的值为准。", create: "", createTitle: "", createDescription: "", saveOp: "save-settings" },
 ] as const;
 export type AdminSectionId = (typeof ADMIN_SECTIONS)[number]["id"];
+export const ADMIN_NAV_GROUPS = [
+  { id: "checks", label: "检测", sections: ["configs", "templates", "groups"] },
+  { id: "board", label: "面板", sections: ["notifications", "visits"] },
+  { id: "system", label: "系统", sections: ["users", "site", "settings"] },
+] as const satisfies readonly { readonly id: string; readonly label: string; readonly sections: readonly AdminSectionId[] }[];
+type FlattenNavSections<Groups extends readonly { readonly sections: readonly AdminSectionId[] }[]> =
+  Groups extends readonly [infer Head extends { readonly sections: readonly AdminSectionId[] }, ...infer Tail extends readonly { readonly sections: readonly AdminSectionId[] }[]]
+    ? readonly [...Head["sections"], ...FlattenNavSections<Tail>]
+    : readonly [];
+type AdminNavSectionIds = FlattenNavSections<typeof ADMIN_NAV_GROUPS>;
+type AdminNavGroupsCoverSections = [Exclude<AdminSectionId, AdminNavSectionIds[number]>] extends [never]
+  ? AdminNavSectionIds["length"] extends (typeof ADMIN_SECTIONS)["length"] ? true : never
+  : never;
+const adminNavGroupsCoverSections: AdminNavGroupsCoverSections = true;
+void adminNavGroupsCoverSections;
 export function isAdminSection(value: string): value is AdminSectionId { return ADMIN_SECTIONS.some((item) => item.id === value); }
 export function sectionMeta(value: string) { return ADMIN_SECTIONS.find((item) => item.id === value) ?? ADMIN_SECTIONS[0]; }
 const STYLE_LABEL: Record<string, string> = {

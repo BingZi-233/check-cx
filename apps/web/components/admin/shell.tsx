@@ -6,6 +6,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { SiteFooter } from "@/components/status/site-footer";
 import { Wordmark } from "@/components/status/wordmark";
 import type { SiteBrand } from "@/lib/brand";
+import { ADMIN_NAV_GROUPS } from "@/components/admin/meta";
 import { RecordSheet } from "@/components/admin/record-sheet";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -39,21 +40,30 @@ export function AdminShell({ email, section, sectionLabel, items, brand, create,
             </div>
           </SidebarHeader>
           <SidebarContent>
-            <SidebarGroup>
-              <SidebarGroupLabel className="font-mono text-[0.6875rem] font-normal tracking-[0.08em] uppercase">分区</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {items.map((item) => (
-                    <SidebarMenuItem key={item.id}>
-                      <SidebarMenuButton asChild isActive={item.id === section} tooltip={item.count == null ? item.label : `${item.label} ${item.count}`} className={item.count == null ? undefined : "pr-10"}>
-                        <Link href={`/admin/${item.id}`}><HugeiconsIcon icon={ICONS[item.id]} strokeWidth={2} /><span>{item.label}</span></Link>
-                      </SidebarMenuButton>
-                      {item.count == null ? null : <SidebarMenuBadge className="font-mono text-[0.6875rem] text-muted-foreground">{item.count}</SidebarMenuBadge>}
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            {ADMIN_NAV_GROUPS.map((group) => {
+              const groupItems = group.sections.flatMap((id) => {
+                const item = items.find((entry) => entry.id === id);
+                return item ? [item] : [];
+              });
+              if (groupItems.length === 0) return null;
+              return (
+                <SidebarGroup key={group.id}>
+                  <SidebarGroupLabel className="font-mono text-[0.6875rem] font-normal tracking-[0.08em] uppercase">{group.label}</SidebarGroupLabel>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      {groupItems.map((item) => (
+                        <SidebarMenuItem key={item.id}>
+                          <SidebarMenuButton asChild isActive={item.id === section} tooltip={item.count == null ? item.label : `${item.label} ${item.count}`} className={item.count == null ? undefined : "pr-10"}>
+                            <Link href={`/admin/${item.id}`}><HugeiconsIcon icon={ICONS[item.id]} strokeWidth={2} /><span>{item.label}</span></Link>
+                          </SidebarMenuButton>
+                          {item.count == null ? null : <SidebarMenuBadge className="font-mono text-[0.6875rem] text-muted-foreground">{item.count}</SidebarMenuBadge>}
+                        </SidebarMenuItem>
+                      ))}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              );
+            })}
           </SidebarContent>
           <SidebarFooter className="border-t border-sidebar-border">
             <SidebarMenu>
