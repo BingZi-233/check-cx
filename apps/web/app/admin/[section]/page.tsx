@@ -1,11 +1,18 @@
 import { AdminScreen } from "@/components/admin/screen";
 import { readNotice } from "@/components/admin/meta";
-import { resolveActor } from "@check-cx/auth";
+import { getAuth, resolveActor } from "@check-cx/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-
 export const dynamic = "force-dynamic";
-
+function avatarSrc(value: string | null | undefined) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 export default async function AdminPage({
   params,
   searchParams,
@@ -13,8 +20,10 @@ export default async function AdminPage({
   params: Promise<{ section: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const actor = await resolveActor(new Headers(await headers()));
+  const requestHeaders = new Headers(await headers());
+  const actor = await resolveActor(requestHeaders);
   if (!actor) redirect("/admin/login");
+  const image = avatarSrc((await getAuth().api.getSession({ headers: requestHeaders }))?.user.image);
   const { section } = await params;
   const search = await searchParams;
   const notice = readNotice(search);
@@ -22,6 +31,7 @@ export default async function AdminPage({
   return (
     <AdminScreen
       actor={actor}
+      image={image}
       section={section}
       saved={notice.saved}
       error={notice.error}

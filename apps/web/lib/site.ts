@@ -2,7 +2,6 @@ import { cache } from "react";
 import { getSiteSettings, type SiteSettings } from "@check-cx/db";
 import { themeForeground } from "@check-cx/domain";
 import type { SiteBrand } from "@/lib/brand";
-
 export interface SiteView extends SiteSettings {
   logoSrc: string | null;
   faviconHref: string | null;
@@ -10,11 +9,9 @@ export interface SiteView extends SiteSettings {
   themeForeground: string | null;
   brand: SiteBrand;
 }
-
 function versioned(path: string, updatedAt: Date): string {
   return `${path}?v=${updatedAt.getTime()}`;
 }
-
 export function presentSite(row: SiteSettings): SiteView {
   const logoSrc = row.hasLogo ? versioned("/api/site/logo", row.updatedAt) : row.logoUrl;
   const faviconHref = row.hasFavicon ? versioned("/api/site/favicon", row.updatedAt) : row.faviconUrl || logoSrc;
@@ -35,5 +32,4 @@ export function presentSite(row: SiteSettings): SiteView {
     brand,
   };
 }
-
 export const readSite = cache(async (): Promise<SiteView> => presentSite(await getSiteSettings()));

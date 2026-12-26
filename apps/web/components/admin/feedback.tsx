@@ -1,17 +1,15 @@
 "use client";
-
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
-
 function savedText(saved: string): string {
   if (saved.startsWith("delete-") || saved === "batch-delete-connections") return "已删除";
   if (saved === "batch-update-connections" || saved === "batch-set-enabled") return "已批量更新连接";
   if (saved === "import-templates" || saved === "import-template-bundle" || saved === "import-claude-templates") return "已导入模板";
+  if (saved === "import-module") return "已导入";
   return "已保存";
 }
-
 export function AdminFeedback({
   saved,
   error,
@@ -24,7 +22,6 @@ export function AdminFeedback({
   const router = useRouter();
   const pathname = usePathname();
   const sent = useRef(false);
-
   useEffect(() => {
     if (sent.current || (!saved && !error)) return;
     const stamp = JSON.stringify({ saved: saved ?? "", error: error ?? "" });
@@ -43,6 +40,5 @@ export function AdminFeedback({
     else if (saved) toast.success(savedText(saved));
     router.replace(keep ? `${pathname}?${keep}` : pathname, { scroll: false });
   }, [error, keep, pathname, router, saved]);
-
   return <Toaster position="top-center" closeButton />;
 }

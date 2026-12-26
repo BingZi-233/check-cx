@@ -1,7 +1,6 @@
 import type { OfficialStatus } from "@check-cx/domain";
 import { getDb } from "./client.ts";
 import { officialStatus } from "./schema.ts";
-
 export async function listOfficialStatuses(): Promise<Record<string, OfficialStatus>> {
   const rows = await getDb().select().from(officialStatus);
   const result: Record<string, OfficialStatus> = {};
@@ -14,7 +13,6 @@ export async function listOfficialStatuses(): Promise<Record<string, OfficialSta
   }
   return result;
 }
-
 export async function saveOfficialStatus(provider: "openai" | "anthropic", value: OfficialStatus): Promise<void> {
   await getDb()
     .insert(officialStatus)

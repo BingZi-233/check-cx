@@ -1,13 +1,14 @@
 export { getDb, getSql } from "./client.ts";
 export { dropExpiredPartitions, ensureMonthPartition, ensureMonthRange } from "./partitions.ts";
-export { getRuntimeSettings, saveRuntimeSettings } from "./settings.ts";
+export { getRuntimeSettings, importSettingsBundle, saveRuntimeSettings } from "./settings.ts";
 export type { RuntimeSettings } from "./settings.ts";
-export { getSiteSettings, readSiteAsset, saveSiteSettings } from "./site.ts";
+export { getSiteSettings, importSiteBundle, readSiteAsset, saveSiteSettings } from "./site.ts";
 export type { SiteAsset, SiteAssetWrite, SiteSettings, SiteSettingsWrite } from "./site.ts";
 export { bumpRevision, readRevision } from "./revision.ts";
 export {
   bindAdminAuth,
   findAdminByEmail,
+  findConnectionById,
   listActiveNotifications,
   listAdminUsers,
   listCheckTargets,
@@ -18,7 +19,7 @@ export {
   listTemplateModelNames,
   listTemplates,
 } from "./catalog.ts";
-export { insertChallenges, insertHistory, loadAvailabilityCounts } from "./history.ts";
+export { insertChallenges, insertHistory, loadAvailabilityCounts, saveRoundResults } from "./history.ts";
 export type { AvailabilityCount, ChallengeInsert, HistoryInsert } from "./history.ts";
 export {
   availabilityFromCounts,
@@ -40,7 +41,11 @@ export {
   deleteNotification,
   deleteTemplate,
   importCatalogTemplates,
+  importConnectionBundle,
+  importGroupBundle,
+  importNotificationBundle,
   importTemplateBundle,
+  importUserBundle,
   upsertAdminUser,
   upsertConnection,
   upsertGroup,

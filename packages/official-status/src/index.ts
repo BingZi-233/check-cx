@@ -1,7 +1,5 @@
 import type { OfficialHealthStatus, OfficialStatus } from "@check-cx/domain";
-
 const TIMEOUT_MS = 15_000;
-
 async function fetchJson(url: string): Promise<{ ok: boolean; status: number; body: unknown; timedOut: boolean }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -15,11 +13,9 @@ async function fetchJson(url: string): Promise<{ ok: boolean; status: number; bo
     clearTimeout(timeout);
   }
 }
-
 function unknown(message: string): OfficialStatus {
   return { status: "unknown", message, checkedAt: new Date().toISOString() };
 }
-
 export async function checkOpenAIStatus(): Promise<OfficialStatus> {
   const result = await fetchJson("https://status.openai.com/proxy/status.openai.com");
   if (!result.ok) return unknown(result.timedOut ? "检查超时" : result.status ? `HTTP ${result.status}` : "检查失败");
@@ -55,7 +51,6 @@ export async function checkOpenAIStatus(): Promise<OfficialStatus> {
     checkedAt: new Date().toISOString(),
   };
 }
-
 export async function checkAnthropicStatus(): Promise<OfficialStatus> {
   const result = await fetchJson("https://status.claude.com/api/v2/summary.json");
   if (!result.ok) return unknown(result.timedOut ? "检查超时" : result.status ? `HTTP ${result.status}` : "检查失败");

@@ -5,25 +5,32 @@ import {
   availabilityPct,
   canManageGroup,
   canonicalApiStyle,
-  connectionNameFromConfigs,
   DEFAULT_SITE_DESCRIPTION,
   DEFAULT_SITE_TITLE,
   defaultApiStyle,
   inferApiStyle,
   monitoredModelName,
   isApiStyleFor,
+  isPrivateAddress,
+  legacyRequestQuery,
   normalizeBaseURL,
+  normalizeRequestQuery,
+  withRequestQuery,
   parseFooterLinks,
   parsePublicHttpUrl,
   parseSiteDescription,
+  parseSiteMaintenanceMessage,
   parseSiteTitle,
+  siteMaintenanceMessage,
   parseThemeColor,
   pollIntervalLabel,
   presentPoint,
   readFooterLinks,
+  DEFAULT_SITE_MAINTENANCE_MESSAGE,
   SITE_DESCRIPTION_MAX,
   SITE_FOOTER_LINKS_MAX,
   SITE_IMAGE_MAX_BYTES,
+  SITE_MAINTENANCE_MESSAGE_MAX,
   SITE_TITLE_MAX,
   sniffSiteImage,
   statisticsFromTimeline,
@@ -33,7 +40,6 @@ import {
   type ApiStyle,
   type ProviderType,
 } from "./index.ts";
-
 test("statistics ignore error and round like the public API", () => {
   const stats = statisticsFromTimeline([
     { status: "operational", latencyMs: 100, pingLatencyMs: 1, checkedAt: "a", message: "" },
@@ -49,7 +55,6 @@ test("statistics ignore error and round like the public API", () => {
   assert.equal(stats.successRate, 40);
   assert.equal(stats.avgLatencyMs, Math.round((100 + 7000 + 10 + 50) / 4));
 });
-
 test("summary skips providers without latest and does not bucket error", () => {
   const summary = summarizeProviders([
     { latest: null },
@@ -61,7 +66,6 @@ test("summary skips providers without latest and does not bucket error", () => {
   assert.equal(summary.maintenance, 1);
   assert.equal(summary.avgLatencyMs, Math.round((5 + 20) / 2));
 });
-
 test("maintenance overlay rewrites status only", () => {
   const point = presentPoint(
     { status: "operational", latencyMs: 12, pingLatencyMs: 3, checkedAt: "t", message: "ok" },
@@ -71,12 +75,10 @@ test("maintenance overlay rewrites status only", () => {
   assert.equal(point.latencyMs, 12);
   assert.equal(point.checkedAt, "t");
 });
-
 test("availability matches the old rounding", () => {
   assert.equal(availabilityPct(1, 3), 33.33);
   assert.equal(availabilityPct(0, 0), null);
 });
-
 test("access and template type rules", () => {
   const admin = { id: "1", email: "a@b.c", role: "admin" as const, groupName: null };
   assert.equal(canManageGroup(admin, null), true);
@@ -86,7 +88,6 @@ test("access and template type rules", () => {
   assert.equal(pollIntervalLabel(270), "270 秒");
   assert.equal(pollIntervalLabel(300), "5 分钟");
 });
-
 test("api style defaults and allowed pairs", () => {
   assert.equal(defaultApiStyle("openai"), "openai-completions");
   assert.equal(defaultApiStyle("anthropic"), "native");
@@ -104,7 +105,6 @@ test("api style defaults and allowed pairs", () => {
   assert.equal(isApiStyleFor("gemini", "chat"), true);
   assert.equal(isApiStyleFor("gemini", "responses"), false);
 });
-
 test("legacy endpoints infer api style and normalize to a base URL", () => {
   const samples: Array<[ProviderType, string, ApiStyle, string]> = [
     ["openai", "https://api.openai.com/v1/chat/completions", "openai-completions", "https://api.openai.com/v1"],
@@ -141,7 +141,6 @@ test("legacy endpoints infer api style and normalize to a base URL", () => {
     assert.equal(normalizeBaseURL(type, expected, style), expected);
   }
 });
-
 test("empty paths get the default version and invalid URLs are rejected", () => {
   assert.equal(normalizeBaseURL("openai", "https://api.openai.com"), "https://api.openai.com/v1");
   assert.equal(normalizeBaseURL("anthropic", "https://api.anthropic.com/"), "https://api.anthropic.com/v1");
@@ -151,37 +150,36 @@ test("empty paths get the default version and invalid URLs are rejected", () => 
     "https://generativelanguage.googleapis.com/v1beta/openai",
   );
   assert.equal(normalizeBaseURL("openai", "  https://api.openai.com/v1/  "), "https://api.openai.com/v1");
+  assert.equal(normalizeBaseURL("anthropic", "https://cf.api.fan/v1/messages?bate=true"), "https://cf.api.fan/v1");
+  assert.equal(normalizeBaseURL("anthropic", "https://api-dmit.cubence.com/v1?beta=true"), "https://api-dmit.cubence.com/v1");
+  assert.equal(
+    normalizeBaseURL("openai", "https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01&bate=true"),
+    "https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01",
+  );
   assert.throws(() => normalizeBaseURL("openai", "   "), /不能为空/);
   assert.throws(() => normalizeBaseURL("openai", "not a url"), /格式无效/);
   assert.throws(() => normalizeBaseURL("openai", "ftp://files.example/v1"), /http 或 https/);
   assert.throws(() => normalizeBaseURL("anthropic", "https://api.anthropic.com/v1", "chat"), /不匹配/);
 });
-
-test("connection names drop a shared model suffix and board rows join connection plus model", () => {
+test("request query stays off the base URL and can be appended for checks", () => {
+  assert.equal(legacyRequestQuery("https://cf.api.fan/v1/messages?bate=true"), "bate=true");
+  assert.equal(legacyRequestQuery("https://api-dmit.cubence.com/v1?beta=true&api-version=1"), "beta=true");
+  assert.equal(legacyRequestQuery("https://api.openai.com/v1"), null);
+  assert.equal(normalizeRequestQuery(" ?bate=true "), "bate=true");
+  assert.equal(normalizeRequestQuery(""), null);
+  assert.equal(withRequestQuery("https://cf.api.fan/v1", "bate=true"), "https://cf.api.fan/v1?bate=true");
   assert.equal(
-    connectionNameFromConfigs([
-      { name: "OpenAI / gpt-4o", model: "gpt-4o" },
-      { name: "OpenAI / gpt-4o-mini", model: "gpt-4o-mini" },
-    ]),
-    "OpenAI",
+    withRequestQuery("https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01", "bate=true"),
+    "https://example.openai.azure.com/openai/deployments/gpt-4o?api-version=2024-08-01&bate=true",
   );
-  assert.equal(
-    connectionNameFromConfigs([
-      { name: "备用线路 / gpt-4o", model: "gpt-4o" },
-      { name: "主线路", model: "gpt-4o-mini" },
-    ]),
-    "备用线路",
-  );
-  assert.equal(connectionNameFromConfigs([{ name: "gpt-4o", model: "gpt-4o" }]), "gpt-4o");
-  assert.equal(connectionNameFromConfigs([{ name: "  ", model: "gpt-4o" }]), "");
-  assert.equal(connectionNameFromConfigs([]), "");
+});
+test("board rows join connection plus model", () => {
   assert.equal(monitoredModelName("OpenAI", "gpt-4o"), "OpenAI / gpt-4o");
   assert.equal(monitoredModelName("OpenAI / gpt-4o", "gpt-4o"), "OpenAI / gpt-4o");
   assert.equal(monitoredModelName("gpt-4o", "gpt-4o"), "gpt-4o");
   assert.equal(monitoredModelName("", "gpt-4o"), "gpt-4o");
   assert.equal(monitoredModelName("OpenAI", ""), "OpenAI");
 });
-
 test("site text limits and http links", () => {
   assert.equal(DEFAULT_SITE_TITLE, "Check CX");
   assert.equal(DEFAULT_SITE_DESCRIPTION, "AI 模型 API 健康监控");
@@ -190,6 +188,11 @@ test("site text limits and http links", () => {
   assert.throws(() => parseSiteTitle("a".repeat(SITE_TITLE_MAX + 1)), /不能超过/);
   assert.equal(parseSiteDescription(""), "");
   assert.throws(() => parseSiteDescription("a".repeat(SITE_DESCRIPTION_MAX + 1)), /不能超过/);
+  assert.equal(parseSiteMaintenanceMessage("  今晚升级  "), "今晚升级");
+  assert.equal(parseSiteMaintenanceMessage(""), "");
+  assert.throws(() => parseSiteMaintenanceMessage("a".repeat(SITE_MAINTENANCE_MESSAGE_MAX + 1)), /不能超过/);
+  assert.equal(siteMaintenanceMessage(""), DEFAULT_SITE_MAINTENANCE_MESSAGE);
+  assert.equal(siteMaintenanceMessage("  今晚升级  "), "今晚升级");
   assert.equal(parsePublicHttpUrl("https://example.com/a?b=1", "链接"), "https://example.com/a?b=1");
   assert.equal(parsePublicHttpUrl("http://localhost:3000", "链接"), "http://localhost:3000/");
   assert.throws(() => parsePublicHttpUrl("javascript:alert(1)", "链接"), /http 或 https/);
@@ -225,7 +228,6 @@ test("site text limits and http links", () => {
     { text: "带坏图标", url: "https://example.com/ok", iconUrl: null },
   ]);
 });
-
 test("theme color normalizes and picks a readable foreground", () => {
   assert.equal(parseThemeColor(""), null);
   assert.equal(parseThemeColor("  #ABC "), "#aabbcc");
@@ -238,7 +240,6 @@ test("theme color normalizes and picks a readable foreground", () => {
   assert.equal(themeForeground("#15201b"), "#f2f4ef");
   assert.equal(themeForeground("#f2f4ef"), "#15201b");
 });
-
 test("uploaded images are checked by magic bytes, not just the declared type", () => {
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
   const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]);
@@ -265,4 +266,33 @@ test("uploaded images are checked by magic bytes, not just the declared type", (
   assert.throws(() => acceptSiteImage(Uint8Array.from([1, 2, 3, 4]), "image/png"), /只支持/);
   assert.throws(() => acceptSiteImage(new Uint8Array(), "image/png"), /空的/);
   assert.throws(() => acceptSiteImage(new Uint8Array(SITE_IMAGE_MAX_BYTES + 1), "image/png"), /1MB/);
+});
+test("private addresses include special IPv4 ranges and their IPv6 representations", () => {
+  for (const ip of [
+    "0.255.255.255", "10.255.255.255", "127.0.0.1", "100.64.0.0", "100.127.255.255",
+    "168.63.129.16", "169.254.169.254", "172.16.0.0", "172.31.255.255", "192.168.0.1",
+    "192.0.0.1", "192.0.2.1", "198.51.100.1", "203.0.113.1",
+    "224.0.0.0", "239.255.255.255", "240.0.0.0", "255.255.255.255",
+    "::", "0:0:0:0:0:0:0:1", "fc00::", "FDFF::1", "fe80::1%eth0", "febf::1", "ff02::1",
+    "::ffff:127.0.0.1", "0:0:0:0:0:FFFF:AC1F:FFFF", "[::ffff:a9fe:a9fe]", "::192.168.0.1",
+    "64:ff9b::a00:1", "2001:db8::1",
+  ]) assert.equal(isPrivateAddress(ip), true, ip);
+  for (const ip of [
+    "1.1.1.1", "100.63.255.255", "100.128.0.0", "172.15.255.255", "172.32.0.0", "192.0.0.9",
+    "192.167.255.255", "192.169.0.0", "198.17.255.255", "198.18.0.0", "198.19.255.255", "198.20.0.0", "223.255.255.255",
+    "2606:4700:4700::1111", "2001:4860:4860::8888", "::ffff:8.8.8.8", "::FFFF:ac20:0", "64:ff9b::808:808",
+  ]) assert.equal(isPrivateAddress(ip), false, ip);
+});
+test("provider URLs reject local, private, link-local and metadata hosts", () => {
+  for (const host of [
+    "localhost:3000", "api.LocalHost.", "metadata.google.internal.", "metadata", "host.docker.internal",
+    "0.0.0.0", "127.0.0.2", "127.1", "2130706433", "10.1.2.3", "172.16.0.1", "172.31.255.255",
+    "192.168.10.10", "169.254.169.254", "100.100.100.200", "[::]", "[::1]", "[0:0:0:0:0:0:0:1]",
+    "[fc00::1]", "[fdff::1]", "[fe80::1]", "[febf::1]", "[::ffff:127.0.0.1]", "[::ffff:a00:1]",
+  ]) {
+    assert.throws(() => normalizeBaseURL("openai", `http://${host}/v1`), /内网/, host);
+  }
+  for (const host of ["api.example.com", "172.15.1.1", "172.32.1.1", "8.8.8.8", "[2606:4700:4700::1111]"]) {
+    assert.equal(normalizeBaseURL("openai", `https://${host}`), `https://${host}/v1`);
+  }
 });

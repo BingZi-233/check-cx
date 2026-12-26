@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateChallenge, probeLibraryCounts, validateResponse } from "./challenge.ts";
-
 const BANNED = [
   "Reply with ONLY that one word",
   "Pick the word that belongs to the given category",
@@ -13,7 +12,6 @@ const BANNED = [
   "A: lake",
   "The small dog rested near the garden",
 ];
-
 test("the probe library stays large", () => {
   const counts = probeLibraryCounts();
   assert.ok(counts.categories >= 24);
@@ -26,7 +24,6 @@ test("the probe library stays large", () => {
   assert.ok(counts.closers >= 12);
   assert.ok(counts.readingWords >= 60);
 });
-
 test("probes look like user messages and still grade one word", () => {
   const prompts = new Set<string>();
   const categories = new Set<string>();
@@ -44,7 +41,6 @@ test("probes look like user messages and still grade one word", () => {
   assert.ok(prompts.size >= 20);
   assert.deepEqual([...categories].sort(), ["category_select", "instruction_following", "reading_comprehension"]);
 });
-
 test("a short reply that contains the word passes, and a long echo does not", () => {
   assert.equal(validateResponse("the word is mango", "mango").valid, true);
   assert.equal(validateResponse("one two three four five six seven", "six").valid, false);

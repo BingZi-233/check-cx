@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseReasoningSuffix, reasoningSuffix } from "./reasoning.ts";
-
 test("reasoning suffix keeps codex efforts and strips them from the model id", () => {
   assert.equal(reasoningSuffix("low"), "low");
   assert.equal(reasoningSuffix(" MINI "), "low");

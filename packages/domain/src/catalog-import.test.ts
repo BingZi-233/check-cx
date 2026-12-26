@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { claudeProbeTemplates, templatesFromCatalog } from "./catalog-import.ts";
-
 const catalog = {
   client_version: "0.172.0",
   models: [
@@ -33,15 +32,13 @@ const catalog = {
     },
   ],
 };
-
 test("catalog import writes a Codex responses request for callable models", () => {
   const templates = templatesFromCatalog(catalog);
   assert.deepEqual(templatesFromCatalog(catalog), templates);
   assert.deepEqual(templates.map((template) => template.model), ["gpt-6.2-sol", "gpt-6.3-astra"]);
-
   const sol = templates[0];
   assert.ok(sol);
-  assert.equal(sol.name, "GPT-6.2-Sol");
+  assert.equal(sol.name, "gpt-6.2-sol");
   assert.equal(sol.requestHeader.originator, "codex_cli_rs");
   assert.equal(sol.requestHeader["User-Agent"], "codex_cli_rs/0.172.0");
   assert.equal(sol.requestHeader["x-openai-internal-codex-responses-lite"], "true");
@@ -89,7 +86,6 @@ test("catalog import writes a Codex responses request for callable models", () =
   assert.deepEqual(sol.metadata.reasoning, { effort: "low", context: "all_turns" });
   assert.deepEqual(sol.metadata.include, ["reasoning.encrypted_content"]);
   assert.deepEqual(sol.metadata.text, { verbosity: "low" });
-
   const astra = templates[1];
   assert.ok(astra);
   assert.equal(astra.requestHeader["x-openai-internal-codex-responses-lite"], undefined);
@@ -111,7 +107,6 @@ test("catalog import writes a Codex responses request for callable models", () =
   );
   assert.notEqual(metadata.session_id, (astra.metadata.client_metadata as Record<string, string>).session_id);
 });
-
 test("catalog import sends ultra as max and keeps a versionless Codex user agent", () => {
   const [template] = templatesFromCatalog({
     models: [
@@ -129,11 +124,15 @@ test("catalog import sends ultra as max and keeps a versionless Codex user agent
   assert.equal(template?.requestHeader["User-Agent"], "codex_cli_rs");
   assert.deepEqual(template?.metadata.reasoning, { effort: "max", summary: "auto", context: "all_turns" });
 });
-
 test("claude templates keep the Claude Code prefix and skip fable", () => {
-  assert.deepEqual(claudeProbeTemplates().map((template) => template.model), ["claude-opus-5", "claude-opus-5-5", "claude-sonnet-5-5"]);
-  const templates = claudeProbeTemplates(["claude-opus-5-5", " fable ", "claude-fable-5", "Fable-5", "claude-sonnet-5-5"]);
-  assert.deepEqual(templates.map((template) => template.model), ["claude-opus-5-5", "claude-sonnet-5-5"]);
+  assert.deepEqual(claudeProbeTemplates().map((template) => template.model), [
+    "claude-opus-5-5",
+    "claude-opus-5-6",
+    "claude-sonnet-5-5",
+    "claude-sonnet-5-6",
+  ]);
+  const templates = claudeProbeTemplates(["claude-opus-5-6", " fable ", "claude-fable-5", "Fable-5", "claude-sonnet-5-6"]);
+  assert.deepEqual(templates.map((template) => template.model), ["claude-opus-5-6", "claude-sonnet-5-6"]);
   const opus = templates[0];
   assert.ok(opus);
   assert.equal(opus.type, "anthropic");
@@ -149,6 +148,10 @@ test("claude templates keep the Claude Code prefix and skip fable", () => {
   assert.equal(opus.requestHeader["x-app"], "cli");
   assert.equal(opus.metadata.max_tokens, 128000);
   assert.deepEqual(opus.metadata.thinking, { type: "adaptive" });
+  assert.deepEqual(opus.metadata.output_config, { effort: "high" });
+  assert.equal(opus.metadata.temperature, undefined);
+  assert.equal(opus.metadata.top_p, undefined);
+  assert.equal(opus.metadata.top_k, undefined);
   const system = opus.metadata.system as Array<{ text: string }>;
   assert.equal(system[0]?.text, "You are Claude Code, Anthropic's official CLI for Claude.");
   assert.ok((system[1]?.text.length ?? 0) > 5000);
@@ -162,7 +165,6 @@ test("claude templates keep the Claude Code prefix and skip fable", () => {
     assert.equal(packed.includes(needle), false, needle);
   }
 });
-
 test("catalog import rejects a normal model list", () => {
   assert.throws(() => templatesFromCatalog({ data: [{ id: "gpt-4.1" }] }), /模型目录格式无效/);
 });
