@@ -8,7 +8,7 @@ function CellLabel({ children }: { children: string }) {
 }
 export function ModelTable({ rows, period }: { rows: BoardRow[]; period: TrendPeriod }) {
   if (rows.length === 0) {
-    return <Empty><EmptyHeader><EmptyTitle>这个分组还没有模型</EmptyTitle><EmptyDescription>把连接放进这个分组后，每个模型的应答会记在这里。</EmptyDescription></EmptyHeader></Empty>;
+    return <Empty><EmptyHeader><EmptyTitle>这个分组还没有模型</EmptyTitle><EmptyDescription>有检测结果后会出现在这里。</EmptyDescription></EmptyHeader></Empty>;
   }
   return (
     <Table className="recorder-table table-fixed text-sm">

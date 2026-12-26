@@ -1,4 +1,4 @@
-import { DEGRADED_THRESHOLD_MS, HEALTH_CHECK_TIMEOUT_MS, type HealthStatus } from "@check-cx/domain";
+import { DEGRADED_THRESHOLD_MS, HEALTH_CHECK_TIMEOUT_MS, type HealthStatus, type OfficialHealthStatus, type OfficialStatus } from "@check-cx/domain";
 import type { BoardRow, TrendPeriod } from "@/components/status/types";
 export interface FleetTick { id: string; name: string; model: string; group: string; status: HealthStatus; latencyMs: number | null; silent: boolean; }
 export const UNGROUPED = "";
@@ -113,5 +113,42 @@ export function ticksFromRows(rows: BoardRow[]): FleetTick[] {
     const latencyMs = row.latest?.latencyMs ?? null;
     const silent = isFailureStatus(status) || row.latest == null || latencyMs == null;
     return { id: row.configId, name: `${connectionGroupLabel(row.subgroup, row.groupName)} / ${row.model}`, model: row.model, group: groupLabel(row.groupName), status, latencyMs, silent };
+  });
+}
+export type OfficialProviderId = "openai" | "anthropic";
+export interface OfficialReadout {
+  id: OfficialProviderId;
+  name: string;
+  href: string;
+  status: OfficialHealthStatus;
+  label: string;
+  message: string;
+  checkedAt: string | null;
+}
+const OFFICIAL_PROVIDERS: Array<{ id: OfficialProviderId; name: string; href: string }> = [
+  { id: "openai", name: "OpenAI", href: "https://status.openai.com/" },
+  { id: "anthropic", name: "Anthropic", href: "https://status.claude.com/" },
+];
+const OFFICIAL_LABEL: Record<OfficialHealthStatus, string> = { operational: "正常", degraded: "降级", down: "中断", unknown: "未知" };
+function visitorOfficialMessage(row: OfficialStatus | undefined): string {
+  if (!row) return "还没有官方状态。";
+  const text = row.message.trim();
+  if (/^all systems operational$/i.test(text)) return "所有系统正常运行";
+  if (text === "检查超时" || text === "检查失败" || /^HTTP \d+$/i.test(text)) return "暂时读不到官方状态。";
+  return text;
+}
+export function officialReadouts(official: Record<string, OfficialStatus>): OfficialReadout[] {
+  return OFFICIAL_PROVIDERS.map((provider) => {
+    const row = official[provider.id];
+    const status = row?.status ?? "unknown";
+    return {
+      id: provider.id,
+      name: provider.name,
+      href: provider.href,
+      status,
+      label: OFFICIAL_LABEL[status],
+      message: visitorOfficialMessage(row),
+      checkedAt: row?.checkedAt ?? null,
+    };
   });
 }

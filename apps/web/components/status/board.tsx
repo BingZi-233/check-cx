@@ -17,7 +17,7 @@ import { AvailabilityMeter, LatencyMeter, StatusLegend, StatusMark } from "@/com
 import { HomeGroupSection } from "@/components/status/home-group";
 import { ModelTable } from "@/components/status/model-table";
 import { PeriodSwitch } from "@/components/status/period-switch";
-import { availabilityOf, availabilityTone, formatLatency, groupMetrics, formatClock, formatPct, groupKey, groupPath, groupLabel, connectionGroupLabel, latestCheckedAt, rowDomId, statusOf, summarize, tagList, ticksFromRows, UNGROUPED } from "@/components/status/readout";
+import { availabilityOf, availabilityTone, formatLatency, groupMetrics, formatClock, formatPct, formatStamp, groupKey, groupPath, groupLabel, connectionGroupLabel, latestCheckedAt, officialReadouts, rowDomId, statusOf, summarize, tagList, ticksFromRows, UNGROUPED } from "@/components/status/readout";
 import { SeismoStrip } from "@/components/status/seismo-strip";
 import type { BoardGroup, BoardNotice, BoardRow, TrendPeriod } from "@/components/status/types";
 import type { SiteBrand } from "@/lib/brand";
@@ -25,10 +25,6 @@ import { SiteFooter } from "@/components/status/site-footer";
 import { Wordmark } from "@/components/status/wordmark";
 import { cn } from "@/lib/utils";
 export type { BoardGroup, BoardNotice, BoardRow, TrendPeriod };
-const PROVIDER_NAME: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", gemini: "Gemini" };
-const PROVIDER_ORDER = ["openai", "anthropic", "gemini"];
-const OFFICIAL_LABEL: Record<OfficialHealthStatus, string> = { operational: "正常", degraded: "降级", down: "中断", unknown: "未知" };
-function providerName(key: string): string { return PROVIDER_NAME[key] ?? key; }
 function noticeTitle(level: string): string { return level === "error" ? "故障" : level === "warning" ? "注意" : "提示"; }
 function TopBar({ rows, period, pollIntervalSeconds, brand }: { rows: BoardRow[]; period: TrendPeriod; pollIntervalSeconds: number; brand: SiteBrand }) {
   const latest = latestCheckedAt(rows);
@@ -67,10 +63,10 @@ function AnomalyDetail({ rows }: { rows: BoardRow[] }) {
     </p>
   );
 }
-function AnsweringTitle({ rows }: { rows: BoardRow[] }) {
+function AnsweringTitle({ rows, after }: { rows: BoardRow[]; after?: ReactNode }) {
   const summary = summarize(rows);
   if (summary.total === 0) {
-    return <div className="flex flex-col gap-2"><h1 className="hero-title">暂无检测中的模型</h1><p className="max-w-prose text-muted-foreground">添加连接并启用模型后，这里将显示检测结果。</p></div>;
+    return <div className="flex flex-col gap-2"><h1 className="hero-title">暂无检测中的模型</h1>{after}<p className="max-w-prose text-muted-foreground">检测开始后，结果会出现在这里。</p></div>;
   }
   return (
     <div className="flex flex-col gap-2">
@@ -80,6 +76,7 @@ function AnsweringTitle({ rows }: { rows: BoardRow[] }) {
         <span className={cn("font-mono tracking-normal tabular-nums", summary.answering === 0 ? "text-status-failed" : "text-status-operational")}>{summary.answering}</span>
         {" 个此刻在应答。"}
       </h1>
+      {after}
       <AnomalyDetail rows={rows} />
     </div>
   );
@@ -104,25 +101,28 @@ function officialDot(status: OfficialHealthStatus): string {
   return "size-1.5 rounded-full bg-transparent shadow-[inset_0_0_0_1.5px_var(--muted-foreground)]";
 }
 function OfficialRow({ official }: { official: Record<string, OfficialStatus> }) {
-  const entries = Object.entries(official).sort((a, b) => (PROVIDER_ORDER.indexOf(a[0]) === -1 ? 99 : PROVIDER_ORDER.indexOf(a[0])) - (PROVIDER_ORDER.indexOf(b[0]) === -1 ? 99 : PROVIDER_ORDER.indexOf(b[0])));
-  if (entries.length === 0) return null;
-  const alerts = entries.filter(([, value]) => value.status === "degraded" || value.status === "down");
+  const rows = officialReadouts(official);
+  const alerts = rows.filter((row) => row.status === "degraded" || row.status === "down");
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="scale-label text-muted-foreground">上游</span>
-        {entries.map(([provider, value]) => (
-          <span key={provider} className="inline-flex items-center gap-1.5 text-sm">
-            <span className={officialDot(value.status)} aria-hidden />
-            <span>{providerName(provider)}</span>
-            <span className="text-muted-foreground">{OFFICIAL_LABEL[value.status]}</span>
-          </span>
-        ))}
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+        <span className="scale-label text-muted-foreground">官方状态</span>
+        {rows.map((row) => {
+          const detail = [row.message, row.checkedAt ? formatStamp(row.checkedAt) : ""].filter(Boolean).join(" ");
+          return (
+            <span key={row.id} className="inline-flex items-baseline gap-1.5">
+              <span className={officialDot(row.status)} aria-hidden />
+              <a href={row.href} target="_blank" rel="noreferrer" title={detail} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{row.name}</a>
+              <span>{row.label}</span>
+              <span className="sr-only">{detail}</span>
+            </span>
+          );
+        })}
       </div>
-      {alerts.map(([provider, value]) => (
-        <Alert key={provider} variant={value.status === "down" ? "destructive" : "default"} className={value.status === "degraded" ? "notice-warning" : undefined}>
-          <AlertTitle>{providerName(provider)} 官方状态</AlertTitle>
-          <AlertDescription>{value.message || OFFICIAL_LABEL[value.status]}</AlertDescription>
+      {alerts.map((row) => (
+        <Alert key={row.id} variant={row.status === "down" ? "destructive" : "default"} className={row.status === "degraded" ? "notice-warning" : undefined}>
+          <AlertTitle>{row.name} 官方状态</AlertTitle>
+          <AlertDescription>{row.message || row.label}</AlertDescription>
         </Alert>
       ))}
     </div>
@@ -143,7 +143,7 @@ function ExternalSite({ url: raw, withHost = false }: { url?: string | null; wit
   return <Button variant="ghost" size="icon-sm" asChild><a href={url} target="_blank" rel="noreferrer" title={url}><HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={2} /><span className="sr-only">打开网站</span></a></Button>;
 }
 function HomeEmpty() {
-  return <Empty><EmptyHeader><EmptyTitle>添加连接</EmptyTitle><EmptyDescription><Link href="/admin">打开管理后台</Link>，勾选模型后回到这里。</EmptyDescription></EmptyHeader></Empty>;
+  return <Empty><EmptyHeader><EmptyTitle>暂无检测中的模型</EmptyTitle><EmptyDescription>检测开始后，结果会出现在这里。</EmptyDescription></EmptyHeader></Empty>;
 }
 function GroupMetrics({ metrics, mode }: { metrics: ReturnType<typeof groupMetrics>; mode: "home" | "overview" | "detail" }) {
   const { total, answering, availability, latency, anomaly, latest } = metrics;
@@ -169,7 +169,7 @@ function GroupSections({ overview, rows, groups, period }: { rows: BoardRow[]; g
     grouped.set(key, list);
   }
   if (overview) for (const key of meta.keys()) if (!grouped.has(key)) grouped.set(key, []);
-  if (grouped.size === 0) return <HomeEmpty />;
+  if (grouped.size === 0) return overview ? <HomeEmpty /> : null;
   const sections = Array.from(grouped, ([key, list]) => ({ key, list, metrics: groupMetrics(list, period) }));
   if (overview) sections.sort((left, right) => (left.metrics.availability ?? 101) - (right.metrics.availability ?? 101));
   return (
@@ -196,18 +196,17 @@ export function BoardHome({ overview, rows, groups, notices, official, period, p
   return (
     <Frame rows={rows} period={period} pollIntervalSeconds={pollIntervalSeconds} brand={brand}>
       <div className="flex flex-col">
-        {overview ? <><h1 className="hero-title">分组稳定性</h1><p className="mt-3 text-sm text-muted-foreground">按近 {parseInt(period)} 天可用性从低到高排列，无数据的分组排在最后。可用性和平均延迟分别对组内有有效数据的模型等权取平均。</p></> : <AnsweringTitle rows={rows} />}
+        {overview ? <><h1 className="hero-title">分组稳定性</h1><div className="mt-3"><OfficialRow official={official} /></div><p className="mt-3 text-sm text-muted-foreground">按近 {parseInt(period)} 天可用性从低到高排列，无数据的分组排在最后。可用性和平均延迟分别对组内有有效数据的模型等权取平均。</p></> : <AnsweringTitle rows={rows} after={<OfficialRow official={official} />} />}
         {brand.description ? <p className="mt-3 max-w-prose text-muted-foreground">{brand.description}</p> : null}
         {!overview && rows.length > 0 ? <section aria-label="延迟分布" className="mt-10 flex flex-col items-start gap-3"><FleetLatencyBand ticks={ticksFromRows(rows)} /><StatusLegend rows={rows} /></section> : null}
       </div>
-      <OfficialRow official={official} />
       <Notices notices={notices} />
       <GroupSections rows={rows} groups={groups} period={period} overview={overview} />
     </Frame>
   );
 }
-function GroupEmpty({ title }: { title: string }) {
-  return <Empty><EmptyHeader><EmptyTitle>这个分组还没有模型</EmptyTitle><EmptyDescription><Link href="/admin">打开管理后台</Link>，把连接放进「{title}」。</EmptyDescription></EmptyHeader></Empty>;
+function GroupEmpty() {
+  return <Empty><EmptyHeader><EmptyTitle>这个分组还没有模型</EmptyTitle><EmptyDescription>有检测结果后会出现在这里。</EmptyDescription></EmptyHeader></Empty>;
 }
 function RecordList({ rows, period }: { rows: BoardRow[]; period: TrendPeriod }) {
   return (
@@ -244,14 +243,14 @@ export function GroupBoard({ title, rows, tags, websiteUrl, notices, official, p
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="hero-title break-words">{title}</h1>
+          <OfficialRow official={official} />
           {summary.total > 0 ? <p><span className="font-mono tabular-nums">{summary.total}</span>{" 个模型里，"}<span className={cn("font-mono tabular-nums", summary.answering === 0 ? "text-status-failed" : "text-status-operational")}>{summary.answering}</span>{" 个此刻在应答。"}</p> : <p className="text-muted-foreground">这个分组还没有模型。</p>}
         </div>
         {hasMeta ? <div className="flex flex-wrap items-center gap-2"><ExternalSite url={websiteUrl} withHost /><Tags tags={tags} /></div> : null}
         <GroupMetrics metrics={summary} mode="detail" />
       </div>
-      <OfficialRow official={official} />
       <Notices notices={notices} />
-      {rows.length === 0 ? <GroupEmpty title={title} /> : <RecordList rows={rows} period={period} />}
+      {rows.length === 0 ? <GroupEmpty /> : <RecordList rows={rows} period={period} />}
     </Frame>
   );
 }
