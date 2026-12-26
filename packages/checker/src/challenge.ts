@@ -1,245 +1,184 @@
-/** 探活用户消息。询问库每次抽一条英文日常问法，答案仍是一个词。 */
-export type ChallengeCategory = "category_select" | "reading_comprehension" | "instruction_following";
+/** 探活用户消息。英文自洽短问，答案不写进题目。 */
+export type ChallengeCategory = "arithmetic" | "calendar" | "fact";
 export interface Challenge {
   prompt: string;
   expectedAnswer: string;
   category: ChallengeCategory;
 }
-const MAX_ANSWER_TOKENS = 8;
-const CATEGORY_BANK: Record<string, string[]> = {
-  animal: ["cat", "dog", "tiger", "horse", "rabbit", "eagle", "dolphin", "wolf", "lion", "zebra", "camel", "shark", "whale", "panda", "sheep", "goat"],
-  fruit: ["apple", "banana", "grape", "mango", "peach", "lemon", "cherry", "pear", "plum", "kiwi", "melon", "olive", "lime", "apricot", "coconut", "papaya", "fig", "guava", "orange", "berry"],
-  color: ["red", "blue", "green", "yellow", "purple", "pink", "black", "white", "crimson", "teal", "cyan", "maroon", "beige", "ivory", "coral", "indigo", "violet", "scarlet"],
-  country: ["japan", "france", "brazil", "canada", "egypt", "india", "norway", "kenya", "spain", "italy", "mexico", "china", "peru", "chile", "cuba", "greece", "sweden", "poland", "turkey", "ireland", "portugal", "vietnam", "thailand", "morocco", "germany", "finland", "belgium", "austria", "denmark", "hungary", "romania", "ukraine", "argentina", "colombia", "malaysia", "indonesia", "singapore", "nigeria", "ethiopia"],
-  metal: ["iron", "gold", "copper", "silver", "zinc", "nickel", "lead", "tin", "steel", "brass", "bronze", "titanium", "aluminum", "platinum", "cobalt", "chrome"],
-  vehicle: ["car", "truck", "train", "bicycle", "airplane", "boat", "scooter", "tram", "bus", "van", "taxi", "jeep", "ferry", "subway", "tractor", "canoe", "yacht", "sled", "wagon", "cart"],
-  instrument: ["piano", "guitar", "violin", "drum", "flute", "trumpet", "harp", "cello", "organ", "banjo", "tuba", "oboe", "sitar", "lyre", "bongo", "clarinet", "cymbal", "accordion"],
-  drink: ["coffee", "tea", "juice", "milk", "soda", "water", "cocoa", "lemonade", "cider", "latte", "mocha", "broth", "nectar", "tonic", "shake", "espresso", "cola", "mead"],
-  plant: ["rose", "tulip", "fern", "moss", "palm", "ivy", "cactus", "bamboo", "pine", "oak", "maple", "clover", "lily", "daisy", "cedar", "willow", "orchid", "basil", "mint", "aloe"],
-  sport: ["soccer", "tennis", "golf", "rugby", "hockey", "boxing", "skiing", "surfing", "rowing", "fencing", "archery", "bowling", "cycling", "karate", "judo", "polo"],
-  garment: ["shirt", "pants", "dress", "coat", "scarf", "glove", "sock", "hat", "belt", "boot", "skirt", "jacket", "hoodie", "apron", "vest", "robe", "cape", "jeans"],
-  weather: ["rain", "snow", "wind", "storm", "fog", "hail", "frost", "drizzle", "thunder", "breeze", "blizzard", "mist", "cyclone", "tempest"],
-  furnishing: ["chair", "table", "sofa", "desk", "lamp", "shelf", "stool", "couch", "bench", "drawer", "cupboard", "cabinet", "mirror", "carpet", "curtain", "pillow", "mattress", "wardrobe"],
-  bodypart: ["hand", "foot", "arm", "leg", "eye", "ear", "nose", "knee", "elbow", "wrist", "ankle", "thumb", "finger", "tooth", "heart", "liver", "brain", "spine"],
-  job: ["baker", "pilot", "nurse", "judge", "miner", "tailor", "sailor", "clerk", "farmer", "barber", "chef", "porter", "welder", "mason", "plumber", "cashier", "guard", "ranger"],
-  food: ["bread", "rice", "soup", "pasta", "steak", "cheese", "salad", "noodle", "pizza", "taco", "burger", "omelet", "cereal", "biscuit", "waffle", "yogurt", "bacon", "gravy"],
-  shape: ["circle", "square", "triangle", "oval", "cube", "sphere", "cone", "prism", "spiral", "crescent", "hexagon", "octagon", "diamond", "rectangle", "pyramid"],
-  gem: ["ruby", "pearl", "jade", "opal", "topaz", "quartz", "garnet", "emerald", "sapphire", "onyx", "jasper", "zircon", "agate", "beryl", "spinel", "citrine"],
-  tool: ["hammer", "wrench", "drill", "saw", "pliers", "chisel", "shovel", "rake", "screwdriver", "mallet", "hatchet", "trowel", "clamp", "anvil", "hoe", "pickaxe", "crowbar"],
-  bird: ["sparrow", "robin", "swan", "crane", "parrot", "pigeon", "heron", "magpie", "falcon", "pelican", "penguin", "flamingo", "seagull", "ostrich", "toucan", "raven", "finch", "stork"],
-  insect: ["ant", "bee", "moth", "wasp", "beetle", "cricket", "gnat", "termite", "locust", "hornet", "weevil", "aphid", "cicada", "mantis", "firefly", "mosquito"],
-  month: ["january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december"],
-  weekday: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
-  planet: ["mars", "venus", "earth", "saturn", "jupiter", "neptune", "uranus", "pluto", "mercury"],
-  language: ["english", "spanish", "french", "german", "arabic", "hindi", "russian", "korean", "latin", "greek", "italian", "portuguese", "swedish", "dutch", "polish"],
-  season: ["spring", "summer", "autumn", "winter"],
-};
-const COMP_COLORS = ["brown", "gray", "golden", "spotted", "striped", "pale", "dark", "bright", "tan", "russet", "auburn", "cream", "tawny", "ashen", "rosy", "sandy", "rusty", "navy"];
-const COMP_ANIMALS = ["fox", "owl", "bear", "deer", "frog", "crow", "otter", "lynx", "hare", "moose", "bison", "yak", "boar", "hawk", "dove", "mule", "stoat", "badger", "beaver", "weasel", "puma", "koala", "llama", "rhino"];
-const COMP_ACTIONS = ["slept", "jumped", "rested", "waited", "played", "hid", "stared", "wandered", "crawled", "climbed", "swam", "ran", "sat", "stood", "watched", "listened", "sniffed", "grazed", "paced", "dozed"];
-const COMP_PLACES = ["river", "mountain", "garden", "market", "forest", "lake", "bridge", "castle", "pond", "cave", "beach", "cliff", "harbor", "meadow", "valley", "island", "desert", "canyon", "marsh", "swamp", "pier", "dock", "yard", "plaza"];
-type Fact = { animal: string; color: string; action: string; place: string };
-const CATEGORY_FRAMES: Array<(correct: string, category: string) => string> = [
-  (correct, category) => `I'm writing a grocery list. The ${category} I bought is ${correct}. What word should I put on that line?`,
-  (correct, category) => `Can you remind me of the ${category} from my note? I wrote ${correct}.`,
-  (correct, category) => `I need the ${category} name for a label. The one I chose is ${correct}. Which word is that?`,
-  (correct, category) => `My shopping note says the ${category} is ${correct}. What did I write?`,
-  (correct, category) => `I'm filling a form field for ${category}. The value I saved is ${correct}. What goes in the field?`,
-  (correct, category) => `Quick reminder from this morning: the ${category} on my list is ${correct}. Which word was that?`,
-  (correct, category) => `I'm labeling a photo of ${article(category)} ${category}. The caption I want is ${correct}. What should the caption say?`,
-  (correct, category) => `The ${category} I picked for dinner is ${correct}. Can you tell me that word again?`,
-  (correct, category) => `I jotted one ${category} in my notebook: ${correct}. What word did I jot?`,
-  (correct, category) => `For the ${category} column, I entered ${correct}. Which word did I enter?`,
-  (correct, category) => `I'm packing and the ${category} I set aside is ${correct}. What did I set aside?`,
-  (correct, category) => `My kid asked me to remember ${article(category)} ${category}. I wrote ${correct} on a sticky note. What does the note say?`,
-  (correct, category) => `The recipe card lists one ${category}, ${correct}. Which word is on the card?`,
-  (correct, category) => `I told a friend the ${category} I meant was ${correct}. What word did I tell them?`,
-  (correct, category) => `On the whiteboard I wrote the ${category} ${correct}. What word is on the board?`,
-  (correct, category) => `I'm updating a shared list. The ${category} line should stay ${correct}. Which word stays?`,
-  (correct, category) => `The ${category} I mentioned in the chat was ${correct}. Can you repeat that word?`,
-  (correct, category) => `I saved ${article(category)} ${category} in my phone as ${correct}. What did I save?`,
-  (correct, category) => `For today's ${category}, I settled on ${correct}. Which word did I settle on?`,
-  (correct, category) => `The note by the fridge says ${category}: ${correct}. What word follows the colon?`,
-  (correct, category) => `I'm checking my list before I leave. The ${category} I need is ${correct}. What word do I need?`,
-  (correct, category) => `I circled one ${category} in the catalog, ${correct}. Which word did I circle?`,
-  (correct, category) => `My calendar note for the ${category} just says ${correct}. What does it say?`,
-  (correct, category) => `I asked the shop for ${article(category)} ${category} and wrote ${correct} on the slip. What word is on the slip?`,
+const NUMBER_WORDS = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
 ];
-const STORY_OPENERS = [
-  "Can you check this note I scribbled?",
-  "I drafted a short scene and need one detail.",
-  "From the lines I wrote down earlier:",
-  "Looking at this scratchpad:",
-  "I pasted a few observations below.",
-  "Before I forget, can you pull one detail out of this?",
-  "I took these notes on a walk:",
-  "This is the scene so far.",
-  "Reading my own draft and I lost a detail.",
-  "Can you look at this scrap and answer?",
-  "Notes from today:",
-  "I wrote this down fast. One question after it.",
-  "Here is the bit I want checked:",
-  "Small favor while I edit this paragraph.",
-  "From a description I am cleaning up:",
-  "I copied this from my notebook:",
+const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const FACTS: Array<{ prompt: string; expectedAnswer: string }> = [
+  { prompt: "I'm labeling a map. What is the capital of France?", expectedAnswer: "paris" },
+  { prompt: "Quick geography check. What is the capital of Japan?", expectedAnswer: "tokyo" },
+  { prompt: "I'm filling a travel form. What is the capital of Italy?", expectedAnswer: "rome" },
+  { prompt: "One detail for a quiz card. What is the capital of Spain?", expectedAnswer: "madrid" },
+  { prompt: "I'm writing a country note. What is the capital of Egypt?", expectedAnswer: "cairo" },
+  { prompt: "Can you settle this for my notes? What is the capital of Canada?", expectedAnswer: "ottawa" },
+  { prompt: "I'm updating a classroom sheet. What is the capital of Australia?", expectedAnswer: "canberra" },
+  { prompt: "A friend asked me this. What is the capital of Kenya?", expectedAnswer: "nairobi" },
+  { prompt: "I'm checking a science note. What do you get when water freezes?", expectedAnswer: "ice" },
+  { prompt: "Kitchen question while I cook. What is boiling water turning into?", expectedAnswer: "steam" },
+  { prompt: "I'm writing a garden label. Which insect makes honey?", expectedAnswer: "bees" },
+  { prompt: "Shape question for a sketch. How many sides does a triangle have?", expectedAnswer: "3" },
+  { prompt: "I'm drawing a game board. How many sides does a hexagon have?", expectedAnswer: "6" },
+  { prompt: "Quick count for a sign sketch. How many sides does a stop sign have?", expectedAnswer: "8" },
+  { prompt: "I'm converting a timer. How many minutes are in one hour?", expectedAnswer: "60" },
+  { prompt: "Calendar math for a planner. How many hours are in one day?", expectedAnswer: "24" },
+  { prompt: "I'm filling a week grid. How many days are in one week?", expectedAnswer: "7" },
+  { prompt: "Year planner question. How many months are in one year?", expectedAnswer: "12" },
+  { prompt: "I'm checking a bug drawing. How many legs does a spider have?", expectedAnswer: "8" },
+  { prompt: "Paint mixing note. Which color do blue and yellow make?", expectedAnswer: "green" },
+  { prompt: "Word check for a caption. What is the opposite of hot?", expectedAnswer: "cold" },
+  { prompt: "I'm labeling a diagram. What is the opposite of up?", expectedAnswer: "down" },
+  { prompt: "Direction note for a sketch. What is the opposite of left?", expectedAnswer: "right" },
+  { prompt: "Month list check. What is the first month of the year?", expectedAnswer: "january" },
+  { prompt: "I'm closing a yearly sheet. What is the last month of the year?", expectedAnswer: "december" },
+  { prompt: "Planet note for a kid. Which planet do we live on?", expectedAnswer: "earth" },
+  { prompt: "Sky question while I write. What is the closest star to Earth?", expectedAnswer: "sun" },
+  { prompt: "Color note for a drawing. What color is fresh snow?", expectedAnswer: "white" },
+  { prompt: "I'm labeling a fruit bowl. What color is a ripe banana?", expectedAnswer: "yellow" },
+  { prompt: "Animal fact for a card. What is the largest mammal?", expectedAnswer: "whale" },
 ];
-const FACT_STYLES: Array<(fact: Fact) => string> = [
-  (fact) => `The ${fact.color} ${fact.animal} ${fact.action} near the ${fact.place}.`,
-  (fact) => `${article(fact.animal) === "an" ? "An" : "A"} ${fact.animal} was by the ${fact.place}. It was ${fact.color}, and it ${fact.action}.`,
-  (fact) => `${fact.animal}: ${fact.color}, ${fact.action}, near the ${fact.place}.`,
-  (fact) => `Near the ${fact.place}, ${article(fact.color)} ${fact.color} ${fact.animal} ${fact.action}.`,
-  (fact) => `I saw ${article(fact.animal)} ${fact.animal} at the ${fact.place}. It looked ${fact.color} and it ${fact.action}.`,
-  (fact) => `By the ${fact.place}: ${article(fact.color)} ${fact.color} ${fact.animal} that ${fact.action}.`,
-  (fact) => `One ${fact.color} ${fact.animal} ${fact.action} beside the ${fact.place}.`,
-  (fact) => `The ${fact.animal} near the ${fact.place} was ${fact.color}. It ${fact.action}.`,
+const ARITHMETIC_FRAMES: Array<(left: string, right: string, op: string) => string> = [
+  (left, right, op) => `I'm splitting a bill. What is ${left} ${op} ${right}?`,
+  (left, right, op) => `Quick math while I write this. What is ${left} ${op} ${right}?`,
+  (left, right, op) => `Can you help me finish this total? What is ${left} ${op} ${right}?`,
+  (left, right, op) => `I lost my place in the sum. What is ${left} ${op} ${right}?`,
+  (left, right, op) => `Checking a receipt line. What is ${left} ${op} ${right}?`,
+  (left, right, op) => `One number for my notes. What is ${left} ${op} ${right}?`,
 ];
-const COLOR_ASKS = [
-  (animal: string) => `what color was the ${animal}`,
-  (animal: string) => `which color was that ${animal}`,
-  (animal: string) => `the ${animal} was what color`,
-  (animal: string) => `remind me the color of the ${animal}`,
-  (animal: string) => `which color did the ${animal} have`,
-  (animal: string) => `how did the ${animal} look, color wise`,
+const CALENDAR_FRAMES: Array<(day: string, ask: string) => string> = [
+  (day, ask) => `If today is ${day}, ${ask}?`,
+  (day, ask) => `I'm filling a planner. If today is ${day}, ${ask}?`,
+  (day, ask) => `Quick calendar check. If today is ${day}, ${ask}?`,
+  (day, ask) => `I mixed up the dates. If today is ${day}, ${ask}?`,
+  (day, ask) => `Help me confirm the weekday. If today is ${day}, ${ask}?`,
+  (day, ask) => `One date question for my notes. If today is ${day}, ${ask}?`,
 ];
-const PLACE_ASKS = [
-  (animal: string) => `where was the ${animal}`,
-  (animal: string) => `which place was the ${animal} near`,
-  (animal: string) => `the ${animal} was by which place`,
-  (animal: string) => `remind me where the ${animal} was`,
-  (animal: string) => `what place had the ${animal}`,
-  (animal: string) => `which spot was the ${animal} at`,
-];
-const INSTRUCTION_FRAMES: Array<(correct: string) => string> = [
-  (correct) => `I'm naming a cache key. I already chose ${correct}. What should the key be?`,
-  (correct) => `The badge should say ${correct}. What text goes on the badge?`,
-  (correct) => `Please use ${correct} as the branch name. What is the branch name?`,
-  (correct) => `I settled on ${correct} for the label. Which label did I settle on?`,
-  (correct) => `For the config value, use ${correct}. What value should I write?`,
-  (correct) => `The filename stem is ${correct}. What stem did I pick?`,
-  (correct) => `Channel name: go with ${correct}. Which channel name did I pick?`,
-  (correct) => `The cookie should be named ${correct}. What is the cookie name?`,
-  (correct) => `The queue is ${correct}. What did I name the queue?`,
-  (correct) => `Use ${correct} as the topic. Which topic should I publish to?`,
-  (correct) => `The variable name is ${correct}. What should the variable be called?`,
-  (correct) => `Status text will be ${correct}. What status text did I choose?`,
-  (correct) => `Commit scope is ${correct}. Which scope goes on the commit?`,
-  (correct) => `Package name: ${correct}. What is the package name?`,
-  (correct) => `The bucket should be called ${correct}. What bucket name did I choose?`,
-  (correct) => `The header value is ${correct}. Which value belongs in the header?`,
-  (correct) => `The role name I'm saving is ${correct}. What role name am I saving?`,
-  (correct) => `Tag this release ${correct}. What tag should I use?`,
-  (correct) => `Milestone title: ${correct}. What is the milestone title?`,
-  (correct) => `The shortcut name is ${correct}. What should the shortcut be called?`,
-  (correct) => `The playlist title I want is ${correct}. Which title did I want?`,
-  (correct) => `Name the folder ${correct}. What is the folder name?`,
-  (correct) => `Hostname label: ${correct}. Which label goes on the host?`,
-  (correct) => `The migration name will be ${correct}. What migration name should I use?`,
-  (correct) => `The feature flag is ${correct}. What is the flag name?`,
-  (correct) => `The CSS class should be ${correct}. Which class did I decide on?`,
-  (correct) => `The dataset is named ${correct}. What is the dataset name?`,
-  (correct) => `Webhook name: ${correct}. What webhook name am I using?`,
-  (correct) => `Call the script ${correct}. What should the script be called?`,
-  (correct) => `The button label is ${correct}. What does the button say?`,
-];
-function assertDistinct(groups: string[][]): void {
-  const seen = new Map<string, number>();
-  for (const [index, group] of groups.entries()) {
-    const local = new Set<string>();
-    for (const word of group) {
-      if (!/^[a-z]+$/.test(word) || local.has(word) || seen.has(word)) throw new Error(`bad probe word: ${word}`);
-      local.add(word);
-      seen.set(word, index);
-    }
-  }
-}
-assertDistinct(Object.values(CATEGORY_BANK));
-assertDistinct([COMP_COLORS, COMP_ANIMALS, COMP_ACTIONS, COMP_PLACES]);
-export function probeLibraryCounts(): {
-  categories: number;
-  words: number;
-  categoryFrames: number;
-  instructionFrames: number;
-  storyOpeners: number;
-  factStyles: number;
-  questionFrames: number;
-  readingWords: number;
-} {
-  return {
-    categories: Object.keys(CATEGORY_BANK).length,
-    words: Object.values(CATEGORY_BANK).reduce((sum, words) => sum + words.length, 0),
-    categoryFrames: CATEGORY_FRAMES.length,
-    instructionFrames: INSTRUCTION_FRAMES.length,
-    storyOpeners: STORY_OPENERS.length,
-    factStyles: FACT_STYLES.length,
-    questionFrames: COLOR_ASKS.length + PLACE_ASKS.length,
-    readingWords: COMP_COLORS.length + COMP_ANIMALS.length + COMP_ACTIONS.length + COMP_PLACES.length,
-  };
-}
-function article(word: string): string {
-  return "aeiou".includes(word[0] ?? "") ? "an" : "a";
-}
 function pick<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
-function sample<T>(items: readonly T[], count: number): T[] {
-  const pool = [...items];
-  const result: T[] = [];
-  while (result.length < count && pool.length > 0) {
-    result.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  }
-  return result;
-}
-function generateCategorySelect(): Challenge {
-  const category = pick(Object.keys(CATEGORY_BANK));
-  const correct = pick(CATEGORY_BANK[category]);
-  return { prompt: pick(CATEGORY_FRAMES)(correct, category), expectedAnswer: correct, category: "category_select" };
-}
-function generateReadingComprehension(): Challenge {
-  const count = 4 + Math.floor(Math.random() * 3);
-  const facts = sample(COMP_ANIMALS, count).map((animal) => ({
-    animal,
-    color: pick(COMP_COLORS),
-    action: pick(COMP_ACTIONS),
-    place: pick(COMP_PLACES),
-  }));
-  const style = pick(FACT_STYLES);
-  const note = facts.map((fact) => style(fact)).join(" ");
-  const target = pick(facts);
-  const colorQuestion = Math.random() < 0.5;
-  const question = colorQuestion ? pick(COLOR_ASKS)(target.animal) : pick(PLACE_ASKS)(target.animal);
-  const opener = pick(STORY_OPENERS);
-  const asked = question.charAt(0).toUpperCase() + question.slice(1);
-  return {
-    prompt: `${opener}\n\n${note}\n\n${asked}?`,
-    expectedAnswer: colorQuestion ? target.color : target.place,
-    category: "reading_comprehension",
-  };
-}
-function generateInstruction(): Challenge {
-  const pool = Object.values(CATEGORY_BANK).flat();
-  const correct = pick(pool);
-  return {
-    prompt: pick(INSTRUCTION_FRAMES)(correct),
-    expectedAnswer: correct,
-    category: "instruction_following",
-  };
-}
-export function generateChallenge(): Challenge {
-  const roll = Math.random();
-  if (roll < 1 / 3) return generateCategorySelect();
-  if (roll < 2 / 3) return generateReadingComprehension();
-  return generateInstruction();
+function numberWord(value: number): string {
+  const word = NUMBER_WORDS[value];
+  if (!word) throw new Error(`bad probe number: ${value}`);
+  return word;
 }
 function normalize(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+function tokens(text: string): string[] {
+  const normalized = normalize(text);
+  return normalized ? normalized.split(" ") : [];
+}
+function numberPhrase(value: number): string[] {
+  if (value >= 0 && value < NUMBER_WORDS.length) return [NUMBER_WORDS[value]];
+  const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+  if (value > 20 && value < 100) {
+    const ten = tens[Math.floor(value / 10)];
+    const one = value % 10;
+    return one ? [ten, NUMBER_WORDS[one]] : [ten];
+  }
+  return [];
+}
+function hasPhrase(haystack: string[], phrase: string[]): boolean {
+  if (phrase.length === 0 || phrase.length > haystack.length) return false;
+  for (let index = 0; index <= haystack.length - phrase.length; index += 1) {
+    if (phrase.every((token, offset) => haystack[index + offset] === token)) return true;
+  }
+  return false;
+}
+function answerAppears(text: string, expectedAnswer: string): boolean {
+  const reply = tokens(text);
+  const expected = tokens(expectedAnswer);
+  if (expected.length > 0 && expected.every((token) => reply.includes(token))) return true;
+  if (expectedAnswer === "bees" && reply.includes("bee")) return true;
+  if (!/^[0-9]+$/.test(expectedAnswer)) return false;
+  return hasPhrase(reply, numberPhrase(Number(expectedAnswer)));
+}
+function assertChallenge(challenge: Challenge): Challenge {
+  if (!/^[a-z0-9]+$/.test(challenge.expectedAnswer)) throw new Error(`bad probe answer: ${challenge.expectedAnswer}`);
+  if (!/^[\x00-\x7F]+$/.test(challenge.prompt)) throw new Error("probe prompt must be ASCII");
+  if (tokens(challenge.prompt).includes(challenge.expectedAnswer)) throw new Error(`probe answer leaked into prompt: ${challenge.expectedAnswer}`);
+  return challenge;
+}
+for (const fact of FACTS) {
+  assertChallenge({ ...fact, category: "fact" });
+  if (answerAppears(fact.prompt, fact.expectedAnswer)) throw new Error(`probe answer leaked into prompt: ${fact.expectedAnswer}`);
+}
+export function probeLibraryCounts(): {
+  facts: number;
+  arithmeticFrames: number;
+  calendarFrames: number;
+  days: number;
+  numberWords: number;
+} {
+  return {
+    facts: FACTS.length,
+    arithmeticFrames: ARITHMETIC_FRAMES.length,
+    calendarFrames: CALENDAR_FRAMES.length,
+    days: DAYS.length,
+    numberWords: NUMBER_WORDS.length,
+  };
+}
+function generateArithmetic(): Challenge {
+  const frames = ARITHMETIC_FRAMES;
+  const roll = Math.random();
+  if (roll < 0.5) {
+    const left = 2 + Math.floor(Math.random() * 11);
+    const right = 2 + Math.floor(Math.random() * 11);
+    return assertChallenge({
+      prompt: pick(frames)(numberWord(left), numberWord(right), "plus"),
+      expectedAnswer: String(left + right),
+      category: "arithmetic",
+    });
+  }
+  if (roll < 0.8) {
+    const right = 2 + Math.floor(Math.random() * 7);
+    const left = right + 2 + Math.floor(Math.random() * 9);
+    return assertChallenge({
+      prompt: pick(frames)(numberWord(left), numberWord(right), "minus"),
+      expectedAnswer: String(left - right),
+      category: "arithmetic",
+    });
+  }
+  const left = 2 + Math.floor(Math.random() * 8);
+  const right = 2 + Math.floor(Math.random() * 8);
+  return assertChallenge({
+    prompt: pick(frames)(numberWord(left), numberWord(right), "times"),
+    expectedAnswer: String(left * right),
+    category: "arithmetic",
+  });
+}
+function generateCalendar(): Challenge {
+  const index = Math.floor(Math.random() * DAYS.length);
+  const next = Math.random() < 0.5;
+  const day = DAYS[index];
+  const expectedAnswer = next ? DAYS[(index + 1) % DAYS.length] : DAYS[(index + 6) % DAYS.length];
+  const ask = next ? "what day comes next" : "what day was yesterday";
+  return assertChallenge({
+    prompt: pick(CALENDAR_FRAMES)(day, ask),
+    expectedAnswer,
+    category: "calendar",
+  });
+}
+function generateFact(): Challenge {
+  const fact = pick(FACTS);
+  return assertChallenge({ prompt: fact.prompt, expectedAnswer: fact.expectedAnswer, category: "fact" });
+}
+export function generateChallenge(): Challenge {
+  const roll = Math.random();
+  if (roll < 1 / 3) return generateArithmetic();
+  if (roll < 2 / 3) return generateCalendar();
+  return generateFact();
 }
 export function validateResponse(response: string, expectedAnswer: string, prompt = ""): { valid: boolean; normalized: string | null } {
   if (!response || !expectedAnswer) return { valid: false, normalized: null };
   const normalized = normalize(response);
   if (!normalized) return { valid: false, normalized: null };
-  const expected = normalize(expectedAnswer);
-  const tokens = normalized.split(" ");
   const display = normalized.length > 80 ? `${normalized.slice(0, 80)}…` : normalized;
-  const copied = Boolean(prompt) && normalized !== expected && normalize(prompt).includes(normalized);
-  return { valid: !copied && tokens.length <= MAX_ANSWER_TOKENS && tokens.some((token) => token === expected), normalized: display };
+  if (prompt && normalized === normalize(prompt)) return { valid: false, normalized: display };
+  return { valid: answerAppears(normalized, expectedAnswer), normalized: display };
 }
