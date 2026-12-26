@@ -11,7 +11,7 @@ export function getSql(): Sql {
     throw new Error("缺少 DATABASE_URL");
   }
   if (!globalStore.__checkCxSql) {
-    globalStore.__checkCxSql = postgres(url, { max: 10 });
+    globalStore.__checkCxSql = postgres(url, { max: 10, onnotice: () => {} });
   }
   return globalStore.__checkCxSql;
 }
