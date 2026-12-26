@@ -17,9 +17,7 @@ services:
       retries: 20
 
   migrate:
-    build:
-      context: .
-      target: migrate
+    image: bingzi233/check-cx-migrate:${CHECK_CX_VERSION:-2.0.0}
     restart: "no"
     depends_on:
       postgres:
@@ -29,9 +27,7 @@ services:
       INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
 
   web:
-    build:
-      context: .
-      target: web
+    image: bingzi233/check-cx-web:${CHECK_CX_VERSION:-2.0.0}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -48,9 +44,7 @@ services:
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
 
   worker:
-    build:
-      context: .
-      target: worker
+    image: bingzi233/check-cx-worker:${CHECK_CX_VERSION:-2.0.0}
     restart: unless-stopped
     depends_on:
       postgres:

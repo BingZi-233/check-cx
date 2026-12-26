@@ -72,8 +72,11 @@ One-click light/dark theme toggle, follows your system preference automatically.
 
 ```bash
 cp .env.example .env
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+从当前源码构建时，改用 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`。
 
 - Panel `http://localhost:3000`
 - Admin `http://localhost:3000/admin`

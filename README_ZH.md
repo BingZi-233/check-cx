@@ -72,8 +72,11 @@ Check CX 持续探测 OpenAI / Gemini / Anthropic 等 AI 模型 API 的可用性
 
 ```bash
 cp .env.example .env
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+从当前源码构建时，改用 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`。
 
 - 面板 `http://localhost:3000`
 - 管理后台 `http://localhost:3000/admin`
