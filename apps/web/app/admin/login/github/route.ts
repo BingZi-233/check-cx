@@ -1,9 +1,7 @@
 import { getAuth } from "@check-cx/auth";
 import { NextResponse } from "next/server";
 import { requestOrigin } from "@/lib/request-origin";
-
 export const dynamic = "force-dynamic";
-
 export async function GET(request: Request) {
   const origin = requestOrigin(request);
   const incoming = new URL(origin);

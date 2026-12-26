@@ -1,13 +1,11 @@
 const MAX_CONNECTIONS = 100;
 const POLL_INTERVAL_MS = 3000;
-
 export function createLiveFeed(readRevision: () => Promise<string>) {
   const listeners = new Set<(revision: string) => void>();
   const encoder = new TextEncoder();
   let last: string | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   let polling = false;
-
   async function poll() {
     if (polling) return;
     polling = true;
@@ -25,7 +23,6 @@ export function createLiveFeed(readRevision: () => Promise<string>) {
       polling = false;
     }
   }
-
   function subscribe(signal: AbortSignal) {
     if (listeners.size >= MAX_CONNECTIONS || signal.aborted) return null;
     let unsubscribe: () => void;
@@ -72,7 +69,6 @@ export function createLiveFeed(readRevision: () => Promise<string>) {
       },
     });
   }
-
   return {
     subscribe,
     get full() {

@@ -1,11 +1,9 @@
 import { BoardHome, type BoardRow } from "@/components/status/board";
 import { getRuntimeSettings, listActiveNotifications, listBoardSnapshots, listConnectionGroupNames, listGroups, listOfficialStatuses } from "@check-cx/db";
 import { readSite } from "@/lib/site";
-
 function periodOf(value: string | undefined): "7d" | "15d" | "30d" {
   return value === "15d" || value === "30d" ? value : "7d";
 }
-
 export async function BoardPage({ searchParams, overview = false }: { searchParams: Promise<{ trendPeriod?: string }>; overview?: boolean }) {
   const params = await searchParams;
   const [rows, groups, notices, official, settings, site, names] = await Promise.all([

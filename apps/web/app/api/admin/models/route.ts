@@ -2,9 +2,7 @@ import { fetchModelList } from "@check-cx/admin";
 import { resolveActor } from "@check-cx/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-
 export const dynamic = "force-dynamic";
-
 export async function POST(request: Request) {
   const actor = await resolveActor(new Headers(await headers()));
   if (!actor) return NextResponse.json({ error: "未登录" }, { status: 401 });

@@ -1,8 +1,6 @@
 import { readSiteAsset } from "@check-cx/db";
 import { siteImageTypesMatch, sniffSiteImage } from "@check-cx/domain";
-
 const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-
 function etagMatches(header: string | null, etag: string): boolean {
   if (!header) return false;
   return header.split(",").some((part) => {
@@ -10,7 +8,6 @@ function etagMatches(header: string | null, etag: string): boolean {
     return value === etag || value === `W/${etag}`;
   });
 }
-
 export async function siteImageResponse(request: Request, kind: "logo" | "favicon"): Promise<Response> {
   const asset = await readSiteAsset(kind);
   if (!asset) return new Response(null, { status: 404 });

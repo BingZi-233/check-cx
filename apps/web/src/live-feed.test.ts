@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createLiveFeed } from "../lib/live-feed.ts";
-
 test("SSE shares polls, broadcasts only changes and stops on abort or cancellation", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   let revision = "one";
@@ -29,7 +28,6 @@ test("SSE shares polls, broadcasts only changes and stops on abort or cancellati
   t.mock.timers.tick(3000);
   assert.equal(read.mock.callCount(), 3);
 });
-
 test("SSE limits connections and frees slots immediately", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const feed = createLiveFeed(async () => "one");
@@ -41,7 +39,6 @@ test("SSE limits connections and frees slots immediately", async (t) => {
   await clients.pop()!.cancel();
   assert.ok(connect());
 });
-
 test("an enqueue failure unsubscribes the last listener and stops polling", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   let revision = 0;

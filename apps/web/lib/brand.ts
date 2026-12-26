@@ -3,7 +3,6 @@ export interface SiteFooterLink {
   url: string;
   iconUrl: string | null;
 }
-
 export interface SiteBrand {
   title: string;
   description: string;

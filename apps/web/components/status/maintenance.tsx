@@ -1,6 +1,5 @@
 import { siteMaintenanceMessage } from "@check-cx/domain";
 import { Wordmark } from "@/components/status/wordmark";
-
 export function MaintenanceScreen({
   title,
   logoSrc,

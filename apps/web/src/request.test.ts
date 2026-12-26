@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isPublicMaintenancePath } from "../lib/maintenance.ts";
 import { isSameOriginRequest, requestOrigin } from "../lib/request-origin.ts";
-
 test("configured origin wins over host headers and rejects conflicting sources", (t) => {
   const original = process.env.BETTER_AUTH_URL;
   t.after(() => {
@@ -28,14 +27,12 @@ test("configured origin wins over host headers and rejects conflicting sources",
   process.env.BETTER_AUTH_URL = "file:///tmp";
   assert.equal(requestOrigin(request()), "http://localhost:3000");
 });
-
 test("maintenance covers an empty path and keeps admin, auth and site routes accessible", () => {
   for (const path of ["", "/", "/group/test"]) assert.ok(isPublicMaintenancePath(path));
   for (const path of ["/admin", "/admin/login", "/api/admin", "/api/auth/session", "/api/site/logo"]) {
     assert.equal(isPublicMaintenancePath(path), false);
   }
 });
-
 test("Umami timeouts report a connection failure even after receiving headers", async (t) => {
   const getRuntimeSettings = async () => ({ url: "https://example.com", websiteId: "example", apiKey: "test" });
   t.mock.module("@check-cx/db", { namedExports: { getRuntimeSettings } });

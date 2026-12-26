@@ -2,9 +2,7 @@ import { siteMaintenanceMessage } from "@check-cx/domain";
 import { loadStatus } from "@check-cx/status-api";
 import { NextResponse } from "next/server";
 import { readSite } from "@/lib/site";
-
 export const dynamic = "force-dynamic";
-
 export async function GET(request: Request) {
   const site = await readSite();
   if (site.maintenanceEnabled) {

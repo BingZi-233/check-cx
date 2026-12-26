@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { DEFAULT_SITE_TITLE } from "@check-cx/domain";
-
 function PenNib() {
   return (
     <svg width="20" height="14" viewBox="0 0 20 14" aria-hidden className="shrink-0 text-foreground">
@@ -10,7 +9,6 @@ function PenNib() {
     </svg>
   );
 }
-
 export function Wordmark({
   title = DEFAULT_SITE_TITLE,
   logoSrc = null,

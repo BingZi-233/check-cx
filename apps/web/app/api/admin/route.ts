@@ -3,9 +3,7 @@ import { resolveActor } from "@check-cx/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { isSameOriginRequest, requestOrigin } from "@/lib/request-origin";
-
 export const dynamic = "force-dynamic";
-
 function redirectTo(request: Request, key: "saved" | "error", value: string) {
   const origin = requestOrigin(request);
   let target = new URL("/admin/configs", origin);
@@ -24,7 +22,6 @@ function redirectTo(request: Request, key: "saved" | "error", value: string) {
   target.hash = "";
   return NextResponse.redirect(target, 303);
 }
-
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return new Response("请求来源无效", { status: 403 });
   const actor = await resolveActor(new Headers(await headers()));

@@ -1,7 +1,5 @@
 "use client";
-
 import { useLiveConnected } from "@check-cx/board";
-
 export function LiveDot() {
   const connected = useLiveConnected();
   const label = connected ? "实时已连接" : "实时未连接";

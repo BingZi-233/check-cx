@@ -12,30 +12,10 @@ import { isPublicMaintenancePath } from "@/lib/maintenance";
 import { readSite } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import "./globals.css";
-
-const latin = Instrument_Sans({
-  subsets: ["latin"],
-  variable: "--font-latin",
-  display: "swap",
-});
-
-const cjk = Noto_Sans_SC({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-cjk",
-  display: "swap",
-  fallback: ["PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "sans-serif"],
-});
-
-const mono = Martian_Mono({
-  subsets: ["latin"],
-  axes: ["wdth"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
+const latin = Instrument_Sans({ subsets: ["latin"], variable: "--font-latin", display: "swap" });
+const cjk = Noto_Sans_SC({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-cjk", display: "swap", fallback: ["PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "sans-serif"] });
+const mono = Martian_Mono({ subsets: ["latin"], axes: ["wdth"], variable: "--font-mono", display: "swap" });
 export const dynamic = "force-dynamic";
-
 export async function generateMetadata(): Promise<Metadata> {
   const site = await readSite();
   const path = (await headers()).get("x-pathname") ?? "";
@@ -46,31 +26,17 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: site.faviconHref ? { icon: site.faviconHref } : undefined,
   };
 }
-
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const site = await readSite();
-  const headerStore = await headers();
-  const path = headerStore.get("x-pathname") ?? "";
+  const path = (await headers()).get("x-pathname") ?? "";
   const maintenance = site.maintenanceEnabled && isPublicMaintenancePath(path);
-  const theme: CSSProperties | undefined =
-    site.themeColor && site.themeForeground
-      ? ({ "--primary": site.themeColor, "--primary-foreground": site.themeForeground } as CSSProperties)
-      : undefined;
+  const theme: CSSProperties | undefined = site.themeColor && site.themeForeground ? { "--primary": site.themeColor, "--primary-foreground": site.themeForeground } as CSSProperties : undefined;
   return (
-    <html
-      lang="zh-CN"
-      className={cn("font-sans", latin.variable, cjk.variable, mono.variable)}
-      style={theme}
-      suppressHydrationWarning
-    >
+    <html lang="zh-CN" className={cn("font-sans", latin.variable, cjk.variable, mono.variable)} style={theme} suppressHydrationWarning>
       <body>
-        <Script id="color-scheme" strategy="beforeInteractive">
-          {`try{if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")}catch(e){}`}
-        </Script>
+        <Script id="color-scheme" strategy="beforeInteractive">{`try{if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")}catch(e){}`}</Script>
         <TooltipProvider delayDuration={200}>
-          {maintenance ? (
-            <MaintenanceScreen title={site.title} logoSrc={site.logoSrc} message={site.maintenanceMessage} />
-          ) : children}
+          {maintenance ? <MaintenanceScreen title={site.title} logoSrc={site.logoSrc} message={site.maintenanceMessage} /> : children}
         </TooltipProvider>
         <AnalyticsBeacon {...(await umamiTracker()) ?? { url: "", websiteId: "", tracker: false, recorder: false }} />
       </body>

@@ -1,7 +1,5 @@
 import type { AvailabilityStat, TimelinePoint } from "@check-cx/domain";
-
 export type TrendPeriod = "7d" | "15d" | "30d";
-
 export interface BoardRow {
   configId: string;
   name: string;
@@ -16,13 +14,11 @@ export interface BoardRow {
   availability: AvailabilityStat[];
   timeline?: TimelinePoint[];
 }
-
 export interface BoardGroup {
   groupName: string;
   websiteUrl?: string | null;
   tags: string;
 }
-
 export interface BoardNotice {
   id: string;
   message: string;
