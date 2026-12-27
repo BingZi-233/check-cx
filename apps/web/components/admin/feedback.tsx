@@ -8,6 +8,8 @@ function savedText(saved: string): string {
   if (saved === "batch-update-connections" || saved === "batch-set-enabled") return "已批量更新连接";
   if (saved === "import-templates" || saved === "import-template-bundle" || saved === "import-claude-templates") return "已导入模板";
   if (saved === "import-module") return "已导入";
+  if (saved === "approve-application") return "已通过";
+  if (saved === "reject-application") return "已拒绝";
   return "已保存";
 }
 export function AdminFeedback({

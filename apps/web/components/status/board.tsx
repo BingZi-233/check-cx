@@ -36,7 +36,10 @@ function TopBar({ rows, period, pollIntervalSeconds, brand }: { rows: BoardRow[]
           <LiveDot />
           <span className="hidden truncate sm:inline">每 {pollIntervalSeconds} 秒检测{latest ? ` · 最近一次 ${formatClock(latest)}` : ""}</span>
         </p>
-        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2"><PeriodSwitch period={period} /></div>
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2">
+          <Button variant="ghost" size="sm" asChild><Link href="/apply">申请收录</Link></Button>
+          <PeriodSwitch period={period} />
+        </div>
       </div>
     </header>
   );
