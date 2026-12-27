@@ -1,4 +1,4 @@
-import { RUNTIME_LIMITS } from "@check-cx/domain";
+import { RUNTIME_LIMITS, applicationStatusLabel, type ApplicationStatus } from "@check-cx/domain";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Notification01Icon, SourceCodeIcon, SquareLock01Icon, UserGroupIcon, UserMultipleIcon } from "@hugeicons/core-free-icons";
@@ -8,6 +8,7 @@ import { ConnectionWorkbench, type ConnectionRow } from "@/components/admin/conn
 import { CreateTrigger, RecordSheet } from "@/components/admin/record-sheet";
 import { GroupFields, NotificationFields, TemplateFields, UnitField, UserFields, type TemplateChoice } from "@/components/admin/fields";
 import { jsonText, noticeLabel, siteLabel, splitTags } from "@/components/admin/meta";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,14 +27,14 @@ const headClass = "h-8 px-3 font-mono text-[0.6875rem] font-normal tracking-[0.0
 const cellClass = "px-3 py-2 text-[0.8125rem]";
 const monoClass = "px-3 py-2 font-mono text-[0.75rem]";
 const nameClass = "px-3 py-2 text-[0.8125rem] font-medium";
-function RecordTable({ columns, children }: { columns: [string, string?][]; children: ReactNode }) {
+function RecordTable({ columns, children, actionClass = "w-16" }: { columns: [string, string?][]; children: ReactNode; actionClass?: string }) {
   return (
     <Card className="gap-0 py-0">
       <Table className="min-w-72 table-fixed md:min-w-[34rem]">
         <TableHeader>
           <TableRow>
             {columns.map(([label, style]) => <TableHead key={label} className={cn(headClass, style)}>{label}</TableHead>)}
-            <TableHead className={cn(headClass, "w-16 text-right")}>操作</TableHead>
+            <TableHead className={cn(headClass, "text-right", actionClass)}>操作</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>{children}</TableBody>
@@ -71,7 +72,7 @@ export function AdminDenied() {
     </Empty>
   );
 }
-function EmptyRecords({ icon, title, description, action }: { icon: typeof SourceCodeIcon; title: string; description: string; action: string }) {
+function EmptyRecords({ icon, title, description, action }: { icon: typeof SourceCodeIcon; title: string; description: string; action?: string }) {
   return (
     <Empty className="min-h-64 border border-dashed border-border bg-card">
       <EmptyHeader>
@@ -79,7 +80,7 @@ function EmptyRecords({ icon, title, description, action }: { icon: typeof Sourc
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
-      <EmptyContent><CreateTrigger>{action}</CreateTrigger></EmptyContent>
+      {action ? <EmptyContent><CreateTrigger>{action}</CreateTrigger></EmptyContent> : null}
     </Empty>
   );
 }
@@ -158,6 +159,42 @@ export function NotificationList({ notices, action }: { notices: NoticeRow[]; ac
           </TableRow>
         );
       })}
+    </RecordTable>
+  );
+}
+export function ApplicationList({ applications }: { applications: Array<{
+  id: string; githubEmail: string; githubName: string; status: ApplicationStatus; groupName: string; websiteUrl: string | null;
+  type: string; endpoint: string; model: string; maskedKey: string; probeStatus: string | null; probeMessage: string | null;
+}> }) {
+  if (applications.length === 0) return <EmptyRecords icon={UserGroupIcon} title="还没有申请" description="首页提交并通过探测的申请会出现在这里。" />;
+  return (
+    <RecordTable actionClass="w-36" columns={[["申请人"], ["名称"], ["状态", "w-24"], ["探测", "hidden md:table-cell"]]}>
+      {applications.map((application) => (
+        <TableRow key={application.id}>
+          <TableCell className={cellClass}>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-medium" title={application.githubName}>{application.githubName}</span>
+              <span className={cn(monoClass, "truncate px-0")} title={application.githubEmail}>{application.githubEmail}</span>
+            </span>
+          </TableCell>
+          <TableCell className={cellClass}>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-medium" title={application.groupName}>{application.groupName}</span>
+              <span className={cn(monoClass, "truncate px-0")} title={`${application.type} ${application.endpoint} ${application.model}`}>{application.model} {application.maskedKey}</span>
+            </span>
+          </TableCell>
+          <TableCell className={cellClass}><PenMark tone={application.status === "approved" ? "operational" : application.status === "rejected" ? "failed" : "degraded"}>{applicationStatusLabel(application.status)}</PenMark></TableCell>
+          <TableCell className={cn(cellClass, "hidden md:table-cell")} title={application.probeMessage ?? ""}>{application.probeStatus ?? "—"}</TableCell>
+          <TableCell className="px-3 py-2 text-right whitespace-normal">
+            {application.status === "pending" ? (
+              <span className="inline-flex flex-wrap justify-end gap-2">
+                <form action="/api/admin" method="post"><input type="hidden" name="op" value="approve-application" /><input type="hidden" name="id" value={application.id} /><SubmitButton size="sm">通过</SubmitButton></form>
+                <form action="/api/admin" method="post"><input type="hidden" name="op" value="reject-application" /><input type="hidden" name="id" value={application.id} /><SubmitButton size="sm" variant="outline">拒绝</SubmitButton></form>
+              </span>
+            ) : "—"}
+          </TableCell>
+        </TableRow>
+      ))}
     </RecordTable>
   );
 }

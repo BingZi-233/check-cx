@@ -1,7 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Activity01Icon, Add01Icon, Analytics01Icon, DashboardBrowsingIcon, Logout01Icon, Notification01Icon, Globe02Icon, SlidersHorizontalIcon, SourceCodeIcon, UserGroupIcon, UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { Activity01Icon, Add01Icon, Analytics01Icon, DashboardBrowsingIcon, InboxIcon, Logout01Icon, Notification01Icon, Globe02Icon, SlidersHorizontalIcon, SourceCodeIcon, UserGroupIcon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { SiteFooter } from "@/components/status/site-footer";
 import { Wordmark } from "@/components/status/wordmark";
@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from "@/components/ui/sidebar";
-const ICONS = { configs: Activity01Icon, templates: SourceCodeIcon, groups: UserGroupIcon, notifications: Notification01Icon, visits: Analytics01Icon, users: UserMultipleIcon, site: Globe02Icon, settings: SlidersHorizontalIcon } as const;
+const ICONS = { configs: Activity01Icon, templates: SourceCodeIcon, groups: UserGroupIcon, notifications: Notification01Icon, applications: InboxIcon, visits: Analytics01Icon, users: UserMultipleIcon, site: Globe02Icon, settings: SlidersHorizontalIcon } as const;
 const reduceMotion = `@media (prefers-reduced-motion: reduce) {
   [data-slot="sheet-content"], [data-slot="sheet-overlay"], [data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"], [data-slot="dropdown-menu-content"], [data-slot="sidebar-wrapper"], [data-slot="sidebar-container"], [data-slot="sidebar-gap"] {
     animation-duration: 0.01ms !important; transition-duration: 0.01ms !important;

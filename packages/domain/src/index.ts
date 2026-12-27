@@ -262,3 +262,5 @@ export {
 export type { VisitDay, VisitPeriod, VisitQueryLimits, VisitRank, VisitSlice } from "./visits.ts";
 export { DEFAULT_UMAMI_URL, normalizeAnalyticsConfig, umamiConfigured, umamiRecorderReady, umamiTrackerReady } from "./analytics-sites.ts";
 export type { AnalyticsConfig } from "./analytics-sites.ts";
+export { applicationStatusLabel, isApplicationStatus, parseApplicationStatus, probePassed } from "./application.ts";
+export type { ApplicationStatus } from "./application.ts";

@@ -107,6 +107,11 @@ async function readJsonFile(form: FormData, maxBytes: number, invalid: string): 
 export async function handleAdminAction(actor: Actor, form: FormData): Promise<void> {
   const op = text(form, "op");
   if (actor.role !== "admin") throw new Error("需要管理员权限");
+  if (op === "approve-application" || op === "reject-application") {
+    const { reviewListingApplication } = await import("./apply.ts");
+    await reviewListingApplication(actor, form);
+    return;
+  }
   if (op === "save-template") {
     await upsertTemplate({ id: text(form, "id") || undefined, name: text(form, "name"), type: text(form, "type"), requestHeader: headerRecord(text(form, "requestHeader")), metadata: jsonRecord(text(form, "metadata")) });
     return;

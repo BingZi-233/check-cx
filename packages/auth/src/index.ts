@@ -1,6 +1,5 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { authAccount, authSession, authUser, authVerification, bindAdminAuth, findAdminByEmail, getDb } from "@check-cx/db";
 import type { Actor } from "@check-cx/domain";
@@ -15,12 +14,10 @@ function createAuth() {
     databaseHooks: {
       user: {
         create: {
-          before: async (user) => {
+          after: async (user) => {
             const invite = await findAdminByEmail(user.email);
-            if (!invite?.isActive || invite.role !== "admin") throw new APIError("FORBIDDEN", { message: "这个邮箱不在邀请名单里" });
-            return { data: user };
+            if (invite?.isActive && invite.role === "admin") await bindAdminAuth(user.email, user.id);
           },
-          after: async (user) => { await bindAdminAuth(user.email, user.id); },
         },
       },
     },
@@ -35,4 +32,9 @@ export async function resolveActor(headers: Headers): Promise<Actor | null> {
   const invite = await findAdminByEmail(email);
   if (!invite?.isActive || invite.role !== "admin") return null;
   return { id: invite.id, email: invite.email, role: "admin", groupName: invite.groupName };
+}
+export async function resolveApplicant(headers: Headers): Promise<{ id: string; email: string; name: string; image: string | null } | null> {
+  const user = (await getAuth().api.getSession({ headers }))?.user;
+  if (!user?.id || !user.email) return null;
+  return { id: user.id, email: user.email, name: user.name, image: user.image ?? null };
 }
