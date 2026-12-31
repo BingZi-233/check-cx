@@ -2,6 +2,13 @@ import { DEGRADED_THRESHOLD_MS, HEALTH_CHECK_TIMEOUT_MS, type HealthStatus, type
 import type { BoardRow, TrendPeriod } from "@/components/status/types";
 export interface FleetTick { id: string; name: string; model: string; group: string; status: HealthStatus; latencyMs: number | null; silent: boolean; }
 export const UNGROUPED = "";
+export function decodeGroupName(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
 export function groupPath(key: string) {
   if (!key) return "/group/__ungrouped__";
   const segment = key === "__ungrouped__" || key === "." || key === ".." || key.startsWith("~") ? `~${key}` : key;
