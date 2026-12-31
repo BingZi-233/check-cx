@@ -11,7 +11,7 @@
     "react-dom": "19.2.4"
   },
   "peerDependencies": {
-    "next": "16.2.12"
+    "next": "16.4.5"
   },
   "devDependencies": {
     "@types/react": "^19.2.17"
