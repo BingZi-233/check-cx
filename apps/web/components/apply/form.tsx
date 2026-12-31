@@ -16,7 +16,7 @@ function apiStyleOptions(type: ProviderType): readonly (readonly [string, string
 }
 
 export function ApplyForm({ draft }: { draft: {
-  groupName: string; websiteUrl: string; type: string; apiStyle: string; endpoint: string; requestQuery: string; model: string; maskedKey: string;
+  groupName: string; subgroup: string; websiteUrl: string; type: string; apiStyle: string; endpoint: string; requestQuery: string; model: string; maskedKey: string;
 } | null }) {
   const [type, setType] = useState<ProviderType>(isProviderType(draft?.type ?? "") ? draft!.type as ProviderType : "openai");
   const [apiStyle, setApiStyle] = useState(draft?.apiStyle || defaultApiStyle(type));
@@ -56,6 +56,11 @@ export function ApplyForm({ draft }: { draft: {
           <FieldLabel htmlFor="apply-name">名称</FieldLabel>
           <Input id="apply-name" name="groupName" required defaultValue={draft?.groupName ?? ""} />
           <FieldDescription>通过后会出现在首页分组里。</FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="apply-subgroup">分组</FieldLabel>
+          <Input id="apply-subgroup" name="subgroup" defaultValue={draft?.subgroup ?? ""} />
+          <FieldDescription>跟着这个 key，例如 官方、中转</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="apply-site">官网</FieldLabel>

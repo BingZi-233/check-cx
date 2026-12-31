@@ -37,7 +37,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
           </div>
           {application ? <p className="text-sm text-muted-foreground">当前状态：{applicationStatusLabel(application.status)}{application.probeMessage ? `。${application.probeMessage}` : ""}</p> : null}
           <ApplyForm draft={application ? {
-            groupName: application.groupName, websiteUrl: application.websiteUrl ?? "", type: application.type, apiStyle: application.apiStyle,
+            groupName: application.groupName, subgroup: application.subgroup ?? "", websiteUrl: application.websiteUrl ?? "", type: application.type, apiStyle: application.apiStyle,
             endpoint: application.endpoint, requestQuery: application.requestQuery ?? "", model: application.model, maskedKey: maskKey(application.apiKey),
           } : null} />
         </div>

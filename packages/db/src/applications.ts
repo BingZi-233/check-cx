@@ -11,6 +11,7 @@ export interface ListingApplicationWrite {
   githubName: string;
   githubImage: string | null;
   groupName: string;
+  subgroup: string | null;
   websiteUrl: string | null;
   type: ProviderType;
   apiStyle: ApiStyle;
@@ -46,7 +47,7 @@ export async function savePendingApplication(input: ListingApplicationWrite): Pr
   const current = await findApplicationByUserId(input.authUserId);
   const values = {
     githubEmail: input.githubEmail, githubName: input.githubName, githubImage: input.githubImage, status: "pending" satisfies ApplicationStatus,
-    groupName: input.groupName, websiteUrl: input.websiteUrl, type: input.type, apiStyle: input.apiStyle, endpoint: input.endpoint,
+    groupName: input.groupName, subgroup: input.subgroup, websiteUrl: input.websiteUrl, type: input.type, apiStyle: input.apiStyle, endpoint: input.endpoint,
     requestQuery: input.requestQuery, apiKey: input.apiKey, model: input.model, probeStatus: input.probeStatus, probeMessage: input.probeMessage,
     probedAt: now, reviewedAt: null, updatedAt: now,
   };
@@ -72,7 +73,7 @@ export async function approveApplication(id: string): Promise<void> {
   const connectionId = await upsertConnection({
     id: application.connectionId ?? undefined, type: application.type as ProviderType, apiStyle: application.apiStyle, endpoint: application.endpoint,
     requestQuery: application.requestQuery, apiKey: application.apiKey, enabled: true, isMaintenance: false, groupName: application.groupName,
-    subgroup: null, models: [{ name: application.model, enabled: true, templateId: null }],
+    subgroup: application.subgroup ?? null, models: [{ name: application.model, enabled: true, templateId: null }],
   });
   await getDb().update(listingApplications).set({ connectionId, updatedAt: new Date() }).where(eq(listingApplications.id, id));
   await getDb().update(listingApplications).set({ status: "approved", reviewedAt: new Date(), updatedAt: new Date() }).where(eq(listingApplications.id, id));

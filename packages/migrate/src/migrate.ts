@@ -5,7 +5,7 @@ import { getSql } from "@check-cx/db";
 import { parseInitialAdminEmail } from "./initial-admin.ts";
 const SCHEMA_LOCK_ID = 7481903216054321n;
 const SEED_TABLES = new Set(["runtime_settings", "data_revision", "site_settings"]);
-type StatementTarget = { kind: "表" | "索引" | "数据"; name: string };
+type StatementTarget = { kind: "表" | "索引" | "数据" | "列"; name: string };
 type Tx = {
   (strings: TemplateStringsArray, ...values: unknown[]): Promise<Record<string, unknown>[]>;
   unsafe: (query: string) => Promise<Record<string, unknown>[]>;
@@ -23,6 +23,8 @@ export function describeStatement(statement: string): StatementTarget | null {
   if (index) return { kind: "索引", name: index[1] };
   const insert = statement.match(/^INSERT INTO ([A-Za-z_][\w]*)/i);
   if (insert) return { kind: "数据", name: insert[1] };
+  const column = statement.match(/^ALTER TABLE ([A-Za-z_][\w]*) ADD COLUMN IF NOT EXISTS ([A-Za-z_][\w]*)/i);
+  if (column) return { kind: "列", name: `${column[1]}.${column[2]}` };
   return null;
 }
 async function relationExists(tx: Tx, name: string): Promise<boolean> {
@@ -35,12 +37,19 @@ async function seedExists(tx: Tx, table: string): Promise<boolean> {
   const [row] = await tx.unsafe(`SELECT EXISTS (SELECT 1 FROM ${table} WHERE id = 1) AS present`);
   return Boolean(row?.present);
 }
+async function columnExists(tx: Tx, target: string): Promise<boolean> {
+  const [table, column] = target.split(".");
+  const [row] = await tx`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${table} AND column_name = ${column}) AS present`;
+  return Boolean(row?.present);
+}
 async function alreadyPresent(tx: Tx, target: StatementTarget): Promise<boolean> {
   if (target.kind === "数据") return seedExists(tx, target.name);
+  if (target.kind === "列") return columnExists(tx, target.name);
   return relationExists(tx, target.name);
 }
 function resultLabel(target: StatementTarget, existed: boolean): string {
   if (target.kind === "数据") return existed ? "已存在" : "已写入";
+  if (target.kind === "列") return existed ? "已存在" : "已添加";
   return existed ? "已存在" : "已创建";
 }
 export async function migrate(): Promise<void> {
