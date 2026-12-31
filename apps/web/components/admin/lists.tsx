@@ -163,12 +163,12 @@ export function NotificationList({ notices, action }: { notices: NoticeRow[]; ac
   );
 }
 export function ApplicationList({ applications }: { applications: Array<{
-  id: string; githubEmail: string; githubName: string; status: ApplicationStatus; groupName: string; websiteUrl: string | null;
+  id: string; githubEmail: string; githubName: string; status: ApplicationStatus; groupName: string; subgroup: string | null; websiteUrl: string | null;
   type: string; endpoint: string; model: string; maskedKey: string; probeStatus: string | null; probeMessage: string | null;
 }> }) {
   if (applications.length === 0) return <EmptyRecords icon={UserGroupIcon} title="还没有申请" description="首页提交并通过探测的申请会出现在这里。" />;
   return (
-    <RecordTable actionClass="w-36" columns={[["申请人"], ["名称"], ["状态", "w-24"], ["探测", "hidden md:table-cell"]]}>
+    <RecordTable actionClass="w-36" columns={[["申请人"], ["名称"], ["分组", "hidden w-28 sm:table-cell"], ["状态", "w-24"], ["探测", "hidden md:table-cell"]]}>
       {applications.map((application) => (
         <TableRow key={application.id}>
           <TableCell className={cellClass}>
@@ -183,6 +183,7 @@ export function ApplicationList({ applications }: { applications: Array<{
               <span className={cn(monoClass, "truncate px-0")} title={`${application.type} ${application.endpoint} ${application.model}`}>{application.model} {application.maskedKey}</span>
             </span>
           </TableCell>
+          <TableCell className={cn(cellClass, "hidden truncate sm:table-cell")} title={application.subgroup ?? ""}>{application.subgroup || "—"}</TableCell>
           <TableCell className={cellClass}><PenMark tone={application.status === "approved" ? "operational" : application.status === "rejected" ? "failed" : "degraded"}>{applicationStatusLabel(application.status)}</PenMark></TableCell>
           <TableCell className={cn(cellClass, "hidden md:table-cell")} title={application.probeMessage ?? ""}>{application.probeStatus ?? "—"}</TableCell>
           <TableCell className="px-3 py-2 text-right whitespace-normal">

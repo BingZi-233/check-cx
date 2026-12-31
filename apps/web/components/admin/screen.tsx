@@ -59,7 +59,7 @@ export async function AdminScreen({ actor, image = null, section, saved, error, 
             {current === "notifications" ? <NotificationList notices={notifications} action={meta.create} /> : null}
             {current === "applications" ? <ApplicationList applications={applications.map((application) => ({
               id: application.id, githubEmail: application.githubEmail, githubName: application.githubName, status: application.status,
-              groupName: application.groupName, websiteUrl: application.websiteUrl, type: application.type, endpoint: application.endpoint,
+              groupName: application.groupName, subgroup: application.subgroup, websiteUrl: application.websiteUrl, type: application.type, endpoint: application.endpoint,
               model: application.model, maskedKey: maskKey(application.apiKey), probeStatus: application.probeStatus, probeMessage: application.probeMessage,
             }))} /> : null}
             {current === "users" ? <UserList users={users} action={meta.create} /> : null}

@@ -19,6 +19,7 @@ function text(form: FormData, key: string): string { return String(form.get(key)
 function parseApplyFields(form: FormData, existingKey: string | null) {
   const groupName = text(form, "groupName");
   if (!groupName) throw new Error("请填写名称");
+  const subgroup = text(form, "subgroup") || null;
   const websiteRaw = text(form, "websiteUrl");
   const websiteUrl = websiteRaw ? parsePublicHttpUrl(websiteRaw, "官网") : null;
   const type = text(form, "type");
@@ -34,7 +35,7 @@ function parseApplyFields(form: FormData, existingKey: string | null) {
   if (!apiKey) throw new Error("请填写 API key");
   const model = text(form, "model");
   if (!model) throw new Error("请填写要探测的模型");
-  return { groupName, websiteUrl, type, apiStyle, endpoint, requestQuery, apiKey, model };
+  return { groupName, subgroup, websiteUrl, type, apiStyle, endpoint, requestQuery, apiKey, model };
 }
 
 export async function listApplicantModels(applicant: Applicant, input: {
@@ -59,7 +60,7 @@ export async function submitListingApplication(applicant: Applicant, form: FormD
   const target: ResolvedCheckTarget = {
     id: current?.id ?? applicant.id, name: `${parsed.groupName} / ${parsed.model}`, type: parsed.type, model: parsed.model,
     endpoint: parsed.endpoint, requestQuery: parsed.requestQuery, apiStyle: parsed.apiStyle as ApiStyle, apiKey: parsed.apiKey,
-    groupName: parsed.groupName, subgroup: null, isMaintenance: false, requestHeaders: null, metadata: null,
+    groupName: parsed.groupName, subgroup: parsed.subgroup, isMaintenance: false, requestHeaders: null, metadata: null,
   };
   const outcome = await runCheck(target);
   if (!probePassed(outcome.status)) throw new Error(outcome.message || "探测失败，接口没有完成真实请求");

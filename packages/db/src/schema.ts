@@ -90,7 +90,7 @@ export const authVerification = pgTable("verification", {
 export const listingApplications = pgTable("listing_applications", {
   id: uuid("id").primaryKey().defaultRandom(), authUserId: text("auth_user_id").notNull(), githubEmail: text("github_email").notNull(),
   githubName: text("github_name").notNull(), githubImage: text("github_image"), status: text("status").notNull(), groupName: text("group_name").notNull(),
-  websiteUrl: text("website_url"), type: text("type").notNull(), apiStyle: text("api_style").notNull(), endpoint: text("endpoint").notNull(),
+  subgroup: text("subgroup"), websiteUrl: text("website_url"), type: text("type").notNull(), apiStyle: text("api_style").notNull(), endpoint: text("endpoint").notNull(),
   requestQuery: text("request_query"), apiKey: text("api_key").notNull(), model: text("model").notNull(), probeStatus: text("probe_status"),
   probeMessage: text("probe_message"), probedAt: ts("probed_at"), connectionId: uuid("connection_id"), reviewedAt: ts("reviewed_at"), ...stamps,
 }, (table) => [unique("listing_applications_auth_user_id_key").on(table.authUserId)]);

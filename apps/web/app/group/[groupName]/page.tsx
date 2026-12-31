@@ -1,5 +1,6 @@
 import { GroupBoard, type BoardRow } from "@/components/status/board";
 import { getRuntimeSettings, listActiveNotifications, listGroupTimeline, listGroups, listOfficialStatuses } from "@check-cx/db";
+import { decodeGroupName } from "@/components/status/readout";
 import { readSite } from "@/lib/site";
 import { notFound } from "next/navigation";
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ function periodOf(value: string | undefined): "7d" | "15d" | "30d" {
 }
 export default async function GroupPage({ params, searchParams }: { params: Promise<{ groupName: string }>; searchParams: Promise<{ trendPeriod?: string }> }) {
   const [{ groupName }, query] = await Promise.all([params, searchParams]);
-  const decoded = groupName.trim();
+  const decoded = decodeGroupName(groupName).trim();
   if (!decoded) notFound();
   const group = decoded === "__ungrouped__" ? null : decoded.replace(/^~(?=~|__ungrouped__$|\.{1,2}$)/, "");
   const [rows, groups, notices, official, settings, site] = await Promise.all([listGroupTimeline(group), listGroups(), listActiveNotifications(), listOfficialStatuses(), getRuntimeSettings(), readSite()]);
